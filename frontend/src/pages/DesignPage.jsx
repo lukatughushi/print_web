@@ -204,6 +204,22 @@ const colorInfo = (key) =>
   SHIRT_COLORS.find((c) => c.key === key) ??
   null;
 
+// The colour in a list closest to a hex (#rrggbb), or null when none is
+// reasonably close.
+const nearestColor = (hex, list) => {
+  const rgb = (h) => (/^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : null);
+  const want = rgb(hex);
+  if (!want) return null;
+  let best = null, bestD = 110;
+  for (const c of list) {
+    const have = rgb(c.hex);
+    if (!have) continue;
+    const d = Math.hypot(...have.map((v, i) => v - want[i]));
+    if (d < bestD) { best = c; bestD = d; }
+  }
+  return best;
+};
+
 // Shown when a product has no colours set in admin: plain white only.
 const NO_COLORS = [{ key: 'white', hex: COLORS.white.hex, name: COLORS.white.name }];
 
@@ -2311,10 +2327,25 @@ export default function DesignPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Arriving from the home rack (/design/start?tab=…&hex=…): that product's
+  // tab with its classic model, front side, in the nearest of its colours.
+  // Applied after the draft is restored, so the pick wins over the draft.
+  const rackPick = useRef(null);
   useEffect(() => {
+    if (!draftLoaded || loading) return;
     const draft = pendingDraft.current;
-    if (!draftLoaded || loading || !draft) return;
     pendingDraft.current = null;
+    const pickTab = searchParams.get('tab');
+    const pickCat = CATEGORIES.find((c) => c.id === pickTab);
+    if (pickCat) {
+      rackPick.current = { tab: pickTab, hex: searchParams.get('hex') };
+      // Also moves the URL to the tab's product, which drops the query.
+      // A one-off hand-over from the link, once everything has loaded.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      switchTab(pickTab);
+      setModelChoice({ ...(draft?.modelChoice && typeof draft.modelChoice === 'object' ? draft.modelChoice : {}), ...(pickCat.models ? { [pickTab]: pickCat.models[0].id } : {}) });
+    }
+    if (!draft || pickCat) return;
     // A plain "open the constructor" link (/design/start) resumes the
     // product the customer was on; a specific product link keeps its own.
     const tab = CATEGORIES.some((c) => c.id === draft.activeTab) ? draft.activeTab : null;
@@ -2330,6 +2361,13 @@ export default function DesignPage() {
     // Runs once the draft and the products are both loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftLoaded, loading]);
+  useEffect(() => {
+    const want = rackPick.current;
+    if (!want || loading || activeTab !== want.tab) return;
+    rackPick.current = null;
+    const near = nearestColor(want.hex, colorOptions);
+    if (near) setShirtColor(near.key);
+  }, [loading, activeTab, colorOptions]);
 
   // Saves the work in progress shortly after each change.
   useEffect(() => {

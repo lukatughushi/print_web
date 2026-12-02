@@ -4,9 +4,11 @@
  * neighbours make room. Ported from the design file (acrhi/rack-hero.js) to
  * the project's three.js, without the product panel.
  *
- * mountRack(el, { items, onReady, onEnter, minWait }) -> destroy()
+ * mountRack(el, { items, onReady, onEnter, onPick, minWait }) -> destroy()
  *   items: [{ model, hex, design? }]; onReady(done, total) as models load;
  *   onEnter() when the garments start sliding in (at least minWait s).
+ *   onPick(item) when a garment is clicked (a second tap on touch), as the
+ *   view closes in on it while the others slide away.
  */
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -35,7 +37,7 @@ const HEM = 1.7;
 const STAGGER = 0.2;
 const L = (a, b, k) => a + (b - a) * k;
 
-export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, minWait = 0 }) {
+export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, onPick = null, minWait = 0 }) {
   let dead = false;
 
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -334,20 +336,48 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, m
     const h = ray.intersectObjects(slots.filter((s) => s.model).map((s) => s.hit))[0];
     return h ? h.object.userData.i : -1;
   };
-  // Touch has no "leave": a tap turns a garment, a second tap (or 3 s) turns it back.
-  let touchTimer = 0;
-  const pm = (e) => { if (e.pointerType !== 'touch') hover = pick(e); };
-  const pl = (e) => { if (e.pointerType !== 'touch') hover = -1; };
+  // Picking a garment: it stays in front, the others slide off both ways and
+  // the view closes in on it; onPick fires part way through.
+  const PICK_S = 0.9, PICK_CALL = 0.55;
+  let picked = -1, pickT = 0, pickCalled = false;
+  const ready = () => slots.every((s) => s.inDone);
+  const choose = (i) => {
+    if (!onPick || picked >= 0 || i < 0 || !ready()) return;
+    picked = i;
+    hover = i;
+    pickT = clock;
+    clearTimeout(touchTimer);
+    r.domElement.style.cursor = '';
+  };
+  // Touch has no "leave": a tap turns a garment, a second tap on it opens it
+  // (a tap elsewhere, or 3 s, turns it back).
+  let touchTimer = 0, down = null;
+  const pm = (e) => {
+    if (e.pointerType === 'touch' || picked >= 0) return;
+    hover = pick(e);
+    r.domElement.style.cursor = onPick && hover >= 0 && ready() ? 'pointer' : '';
+  };
+  const pl = (e) => { if (e.pointerType !== 'touch' && picked < 0) hover = -1; };
   const pd = (e) => {
-    if (e.pointerType !== 'touch') return;
+    if (picked >= 0) return;
+    if (e.pointerType !== 'touch') { down = { x: e.clientX, y: e.clientY }; return; }
     const i = pick(e);
-    hover = i === hover ? -1 : i;
+    if (i >= 0 && i === hover) { choose(i); return; }
+    hover = i;
     clearTimeout(touchTimer);
     if (hover >= 0) touchTimer = setTimeout(() => { hover = -1; }, 3000);
+  };
+  // A mouse click (not a drag) opens the garment under it.
+  const pu = (e) => {
+    if (e.pointerType === 'touch' || !down) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    down = null;
+    if (moved < 6 && e.button === 0) choose(pick(e));
   };
   r.domElement.addEventListener('pointermove', pm);
   r.domElement.addEventListener('pointerleave', pl);
   r.domElement.addEventListener('pointerdown', pd);
+  r.domElement.addEventListener('pointerup', pu);
 
   // The first draw of a garment compiles shaders and uploads its mesh, which
   // stalls the page. Doing it here, drawn into a single pixel, keeps that stall
@@ -373,7 +403,12 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, m
     const n = slots.length;
 
     // Hover only begins once every garment has come to rest on the rod.
-    if (!slots.every((s) => s.inDone)) hover = -1;
+    if (!ready()) hover = -1;
+    if (picked >= 0) hover = picked;
+    // 0 → 1 over the pick, eased.
+    const pk = picked >= 0 ? Math.min(1, (t - pickT) / PICK_S) : 0;
+    const pe = pk * pk * (3 - 2 * pk);
+    if (picked >= 0 && !pickCalled && t - pickT >= PICK_CALL) { pickCalled = true; onPick(slots[picked].it); }
 
     // Resting positions; around a hovered garment the others shift to make room.
     const base = slots.map((s, i) => (i - (n - 1) / 2) * spacing), TX = base.slice();
@@ -392,6 +427,7 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, m
         for (let j = 0; j < n; j++) TX[j] += sh;
       }
     }
+    if (picked >= 0) for (let j = 0; j < n; j++) if (j !== picked) TX[j] += Math.sign(j - picked) * pe * (visW + 2);
 
     if (!started) { slots.forEach((s) => { s.x = -visW / 2 - 1.2; }); started = true; }
     const allIn = slots.every((s) => s.model);
@@ -399,9 +435,10 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, m
 
     // Slow pan along a rack wider than the view; holds while a garment is hovered.
     if (pan > 0 && enterT >= 0 && t > enterT + STAGGER * n + 2 && hover < 0) panPhase += dt * Math.max(0.05, 0.3 / pan);
-    camX = L(camX, pan * Math.sin(panPhase), kh);
+    camX = L(camX, picked >= 0 ? TX[picked] : pan * Math.sin(panPhase), kh);
     cam.position.x = camX;
     cam.lookAt(camX, 0.2, 0);
+    if (picked >= 0) { cam.zoom = 1 + pe * 0.45; cam.updateProjectionMatrix(); }
 
     slots.forEach((s, i) => {
       const entered = enterT >= 0 && t > enterT + (n - 1 - i) * STAGGER;
@@ -506,6 +543,7 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, m
     r.domElement.removeEventListener('pointermove', pm);
     r.domElement.removeEventListener('pointerleave', pl);
     r.domElement.removeEventListener('pointerdown', pd);
+    r.domElement.removeEventListener('pointerup', pu);
     scene.traverse((o) => {
       o.geometry?.dispose();
       (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m?.dispose());

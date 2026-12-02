@@ -1,6 +1,8 @@
 /* Clothing rack in the home hero (see HeroRack.jsx). */
 .stage { position: relative; }
-.canvas { position: absolute; inset: 0; }
+.canvas { position: absolute; inset: 0; transition: opacity .35s ease, filter .35s ease; }
+/* A garment was picked: the rack fades as the constructor opens. */
+.leaving .canvas { opacity: 0; filter: blur(6px); }
 
 /* "It's coming…" until the garments slide in. */
 .loader {

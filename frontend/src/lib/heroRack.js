@@ -65,3 +65,22 @@ export function rackItems(designs = []) {
     return design ? { model, hex: design.hex, design } : { model, hex: pool.pop() ?? COLOURS[i].hex };
   });
 }
+
+// Constructor tab for each rack garment (DesignPage's tab ids).
+const TAB = {
+  tshirt: 'tshirt',
+  hoodie: 'hoodie',
+  polo: 'polo',
+  longsleeve: 'longsleeve',
+  'hoodie-zip': 'zip_hoodie',
+  'polo-ls': 'polo_ls',
+};
+
+/** Constructor link for a rack garment: its product tab, in its colour. */
+export function constructorLink(item) {
+  const tab = TAB[item?.model];
+  if (!tab) return '/design/start';
+  const q = new URLSearchParams({ tab });
+  if (/^#[0-9a-f]{6}$/i.test(item.hex || '')) q.set('hex', item.hex.toLowerCase());
+  return `/design/start?${q}`;
+}

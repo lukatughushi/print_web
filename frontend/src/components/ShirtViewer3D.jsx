@@ -1260,10 +1260,14 @@ function GarmentMesh({
    CAMERA / FRONT-BACK CONTROLS
 ========================================================= */
 
+// Length of the Front / Back turn.
+const TURN_SECONDS = 0.6;
+
 function SmoothViewControls({
   view,
   resetKey,
   interactive,
+  turningRef,
 }) {
   const controlsRef = useRef(null);
 
@@ -1275,6 +1279,9 @@ function SmoothViewControls({
 
   const isAnimating =
     useRef(false);
+
+  const turnFrom =
+    useRef(null);
 
   const gl = useThree(
     (state) => state.gl
@@ -1341,13 +1348,23 @@ function SmoothViewControls({
     targetPhi.current =
       Math.PI / 2;
 
+    // A timed ease from where the camera is now; the clock starts on the
+    // next frame.
+    turnFrom.current = {
+      theta: currentTheta,
+      phi: spherical.phi,
+      start: null,
+    };
+
     isAnimating.current =
       true;
+    if (turningRef) turningRef.current = true;
   }, [
     view,
     resetKey,
     offset,
     spherical,
+    turningRef,
   ]);
 
   /*
@@ -1454,7 +1471,7 @@ function SmoothViewControls({
   ]);
 
   /* Smooth camera return */
-  useFrame((_, deltaTime) => {
+  useFrame((state) => {
     const controls =
       controlsRef.current;
 
@@ -1483,27 +1500,19 @@ function SmoothViewControls({
       offset
     );
 
+    // Eased by time, not per frame: a slow phone drops frames but the
+    // turn keeps its length and shape.
+    const from = turnFrom.current;
+    const now = state.clock.elapsedTime;
+    if (from.start === null) from.start = now;
+    const p = Math.min(1, (now - from.start) / TURN_SECONDS);
+    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
     spherical.theta =
-      THREE.MathUtils.damp(
-        spherical.theta,
-        targetTheta.current,
-        4.5,
-        Math.min(
-          deltaTime,
-          0.05
-        )
-      );
+      from.theta + (targetTheta.current - from.theta) * e;
 
     spherical.phi =
-      THREE.MathUtils.damp(
-        spherical.phi,
-        targetPhi.current,
-        4.5,
-        Math.min(
-          deltaTime,
-          0.05
-        )
-      );
+      from.phi + (targetPhi.current - from.phi) * e;
 
     offset.setFromSpherical(
       spherical
@@ -1529,9 +1538,11 @@ function SmoothViewControls({
       ) < 0.001;
 
     if (
-      thetaDone &&
-      phiDone
+      p >= 1 ||
+      (thetaDone &&
+      phiDone)
     ) {
+      if (turningRef) turningRef.current = false;
       targetTheta.current =
         null;
 
@@ -1576,6 +1587,7 @@ function SmoothViewControls({
       onStart={() => {
         isAnimating.current =
           false;
+        if (turningRef) turningRef.current = false;
 
         targetTheta.current =
           null;
@@ -1598,6 +1610,7 @@ function PrintAreaProjector({
   onRect,
   side = 'front',
   paused = false,
+  turningRef,
 }) {
   const camera = useThree(
     (state) => state.camera
@@ -1644,6 +1657,19 @@ function PrintAreaProjector({
       !onRect ||
       paused
     ) {
+      return;
+    }
+
+    // While Front / Back turns the model the editor overlay is faded out
+    // (one update) instead of followed every frame: re-rendering the whole
+    // page each frame made the turn stutter on Android phones. It is
+    // placed again once the turn ends.
+    if (turningRef?.current) {
+      const prev = last.current;
+      if (prev?.visible) {
+        last.current = { ...prev, visible: false };
+        onRect(last.current);
+      }
       return;
     }
 
@@ -2051,6 +2077,10 @@ export default function ShirtViewer3D({
   const printMeshRef =
     useRef(null);
 
+  // True while the Front / Back buttons turn the camera.
+  const turningRef =
+    useRef(false);
+
   const backPrintMeshRef =
     useRef(null);
 
@@ -2185,6 +2215,7 @@ export default function ShirtViewer3D({
             }
             side={printSide}
             paused={interactive}
+            turningRef={turningRef}
           />
         )}
 
@@ -2196,6 +2227,7 @@ export default function ShirtViewer3D({
           interactive={
             interactive
           }
+          turningRef={turningRef}
         />
       </Canvas>
       {modelLoading && (

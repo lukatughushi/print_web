@@ -160,6 +160,16 @@ describe('editor helpers', () => {
     assert.equal(heroRack.rackItems().length, heroRack.RACK.length);
   });
 
+  test('rack garment → constructor link: tab, colour, junk input', () => {
+    const link = heroRack.constructorLink;
+    assert.equal(link({ model: 'hoodie-zip', hex: '#C8323C' }), '/design/start?tab=zip_hoodie&hex=%23c8323c');
+    assert.equal(link({ model: 'polo-ls' }), '/design/start?tab=polo_ls');
+    assert.equal(link({ model: 'tshirt', hex: 'red' }), '/design/start?tab=tshirt', 'a bad colour is left out');
+    assert.equal(link({ model: 'spaceship' }), '/design/start');
+    assert.equal(link(null), '/design/start');
+    for (const it of heroRack.RACK) assert.match(link(it), /\?tab=\w+$/, it.model);
+  });
+
   test('stacking: ties keep insertion order, no input is empty', () => {
     assert.deepEqual(texture.sortByStack(), []);
     const order = texture.sortByStack([{ id: 1, z: 3 }, { id: 2, z: 3 }], [{ id: 3, z: 3 }]);

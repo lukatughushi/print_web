@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n/i18n-context';
 import api from '../lib/api';
 import { assetUrl } from '../lib/catalog';
-import { rackItems } from '../lib/heroRack';
+import { constructorLink, rackItems } from '../lib/heroRack';
 import s from './HeroRack.module.css';
 
 // The rack always shows the server's current designs: the loader stays up until
@@ -17,6 +18,8 @@ try { localStorage.removeItem('heroRack'); } catch { /* storage off */ }
 /**
  * Home hero art: the clothing rack (lib/rackHero), with an "It's coming…"
  * loader until the garments slide in. three.js loads after the page paints.
+ * Clicking a garment closes in on it and opens the constructor on that
+ * product, in its colour.
  */
 export default function HeroRack({ className, label }) {
   const { t } = useI18n();
@@ -27,13 +30,17 @@ export default function HeroRack({ className, label }) {
   const [progress, setProgress] = useState(0);
   const [entering, setEntering] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const navigate = useNavigate();
+  const navRef = useRef(navigate);
+  useEffect(() => { navRef.current = navigate; }, [navigate]);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
     let cleanup = null;
     let dead = false;
-    let fadeTimer = 0;
+    let fadeTimer = 0, goTimer = 0;
     const start = () => {
       Promise.all([
         import('../lib/rackHero'),
@@ -48,6 +55,10 @@ export default function HeroRack({ className, label }) {
             setEntering(true);
             fadeTimer = window.setTimeout(() => setLoaded(true), 700);
           },
+          onPick: (item) => {
+            setLeaving(true);
+            goTimer = window.setTimeout(() => navRef.current(constructorLink(item), { viewTransition: true }), 380);
+          },
         });
       }).catch(() => setLoaded(true));
     };
@@ -59,12 +70,13 @@ export default function HeroRack({ className, label }) {
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
       window.clearTimeout(fadeTimer);
+      window.clearTimeout(goTimer);
       cleanup?.();
     };
   }, []);
 
   return (
-    <div className={`${s.stage} ${className || ''}`}>
+    <div className={`${s.stage} ${leaving ? s.leaving : ''} ${className || ''}`}>
       <div ref={ref} className={s.canvas} role="img" aria-label={label} />
       {!loaded && (
         <div className={`${s.loader} ${entering ? s.loaderOut : ''}`} aria-hidden="true">
