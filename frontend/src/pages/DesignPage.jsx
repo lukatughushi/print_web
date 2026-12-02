@@ -1107,6 +1107,21 @@ export default function DesignPage() {
   const viewerRef =
     useRef(null);
 
+  // Size of the 3D frame: the editor overlay spreads over all of it so the
+  // selection handles are never cut off at the print area's edge.
+  const [frameSize, setFrameSize] = useState({ w: 0, h: 0 });
+  const [frameEl, setFrameEl] = useState(null);
+  const setViewerEl = useCallback((el) => {
+    viewerRef.current = el;
+    setFrameEl(el);
+  }, []);
+  useEffect(() => {
+    if (!frameEl || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setFrameSize({ w: frameEl.clientWidth, h: frameEl.clientHeight }));
+    ro.observe(frameEl);
+    return () => ro.disconnect();
+  }, [frameEl]);
+
   // Layout: steps on phones, a product page on wider screens. Only one is
   // rendered at a time, so the editor and the 3D view exist once.
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -1182,6 +1197,23 @@ export default function DesignPage() {
     printRect,
     setPrintRect,
   ] = useState(null);
+
+  // Editor overlay = the print canvas plus padding (canvas units) out to the
+  // frame's edges; the layer is shifted by the padding so design coordinates
+  // stay canvas coordinates. Konva nodes are invisible hit areas in 3D, so
+  // only the selection handles show in the padding.
+  const overlayScale = {
+    x: printRect ? printRect.width / CANVAS_WIDTH || 1 : 1,
+    y: printRect ? printRect.height / CANVAS_HEIGHT || 1 : 1,
+  };
+  const overlayPad = is3D && printRect && frameSize.w
+    ? {
+        l: Math.max(0, Math.ceil(printRect.left / overlayScale.x)),
+        t: Math.max(0, Math.ceil(printRect.top / overlayScale.y)),
+        r: Math.max(0, Math.ceil((frameSize.w - printRect.left - printRect.width) / overlayScale.x)),
+        b: Math.max(0, Math.ceil((frameSize.h - printRect.top - printRect.height) / overlayScale.y)),
+      }
+    : { l: 0, t: 0, r: 0, b: 0 };
 
   // Clean printable rectangle per side (editor coordinates) reported by
   // the 3D viewer; artwork outside it is not printed.
@@ -3512,7 +3544,7 @@ export default function DesignPage() {
       <div className={is3D ? s.viewer3D : s.viewerFlat}>
         <div style={is3D ? undefined : { transform: `scale(${flatScale})`, flex: 'none' }}>
           <div className={`${is3D ? s.viewBox3D : s.viewBoxFlat} ${flipCls}`}>
-            <div ref={viewerRef} className={is3D ? s.canvas3D : s.canvasFlat}>
+            <div ref={setViewerEl} className={is3D ? s.canvas3D : s.canvasFlat}>
               {is3D ? (
                 <ShirtViewer3D
                   color={shirtHex}
@@ -3545,10 +3577,10 @@ export default function DesignPage() {
                 is3D
                   ? {
                       position: 'absolute',
-                      left: printRect ? `${printRect.left}px` : '50%',
-                      top: printRect ? `${printRect.top}px` : '0px',
-                      width: CANVAS_WIDTH + 'px',
-                      height: CANVAS_HEIGHT + 'px',
+                      left: printRect ? `${printRect.left - overlayPad.l * overlayScale.x}px` : '50%',
+                      top: printRect ? `${printRect.top - overlayPad.t * overlayScale.y}px` : '0px',
+                      width: CANVAS_WIDTH + overlayPad.l + overlayPad.r + 'px',
+                      height: CANVAS_HEIGHT + overlayPad.t + overlayPad.b + 'px',
                       margin: 0,
                       padding: 0,
                       transformOrigin: 'top left',
@@ -3576,8 +3608,8 @@ export default function DesignPage() {
             >
               <Stage
                 ref={stageRef}
-                width={CANVAS_WIDTH}
-                height={CANVAS_HEIGHT}
+                width={CANVAS_WIDTH + overlayPad.l + overlayPad.r}
+                height={CANVAS_HEIGHT + overlayPad.t + overlayPad.b}
                 onMouseDown={(e) => {
                   if (e.target === e.target.getStage()) setSelectedId(null);
                 }}
@@ -3585,7 +3617,7 @@ export default function DesignPage() {
                   if (e.target === e.target.getStage()) setSelectedId(null);
                 }}
               >
-                <Layer>
+                <Layer x={overlayPad.l} y={overlayPad.t}>
                   {stack
                     .filter(({ node }) => node.visible !== false)
                     .map(({ kind, node }) =>
