@@ -200,12 +200,16 @@
 /* Viewer: 3D fills the box; flat products sit centred at 400x500 (scaled). */
 
 .viewer3D {
+  /* The model fills the whole frame, so zooming in is clipped by the frame
+     itself (rounded corners), never by an inner box. */
   position: absolute;
-  inset: 72px 0 20px;
+  inset: 0;
 }
 
+/* Phones: side columns hold the buttons; the garment keeps the middle. */
 .mStage .viewer3D {
-  inset: 8px 0;
+  left: 48px;
+  right: 48px;
 }
 
 .viewerFlat {
@@ -434,7 +438,85 @@
 .productGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  /* dense: the tiles after the active one fill its row before the
+     sub-model row (full width) that drops down under it. */
+  grid-auto-flow: row dense;
   gap: 8px;
+}
+
+.productTile {
+  position: relative;
+}
+
+.productTileChev {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  color: var(--tx-5a6b7e);
+  transition: transform 0.2s;
+}
+
+.productTileChev svg {
+  width: 16px;
+  height: 16px;
+}
+
+.productTileChevOpen {
+  transform: rotate(180deg);
+}
+
+/* Sub-models under the active product: indented, with a guide line. */
+.subModels {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -2px 0 4px 14px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--bd-ede3dc);
+  animation: subIn 0.18s ease;
+}
+
+@keyframes subIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.subModel {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 12px;
+  border: 1.5px solid var(--bd-ede3dc);
+  border-radius: 999px;
+  background: var(--bg-fff);
+  color: var(--tx-16283f);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.subModelDot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.5;
+}
+
+.subModelOn {
+  border-color: var(--bd-16283f);
+  background: var(--bg-f1e7df);
+}
+
+.subModelOn .subModelDot {
+  border-width: 3px;
+  border-color: var(--coral, #ef5f79);
+  opacity: 1;
 }
 
 .productTile {
@@ -1409,7 +1491,7 @@
 .mStage .undoBar {
   top: 8px;
   left: 8px;
-  flex-direction: row;
+  flex-direction: column;
   gap: 0;
   padding: 2px;
   border-radius: 10px;
@@ -1417,8 +1499,8 @@
 }
 
 .mStage .undoBar button {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   background: transparent;
   color: var(--m-text);
   border-radius: 8px;
@@ -1430,29 +1512,30 @@
 }
 
 .mStage .orbitHint {
-  bottom: 56px;
+  bottom: 8px;
 }
 
 .mViews {
   position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 8px;
+  right: 8px;
   z-index: 6;
   display: flex;
+  flex-direction: column;
   padding: 2px;
   border-radius: 10px;
   background: var(--m-float);
 }
 
 .mViews button {
-  height: 40px;
-  padding: 0 14px;
+  min-width: 40px;
+  height: 34px;
+  padding: 0 6px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--m-seg-fg) !important;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -1555,6 +1638,30 @@
 .mSheet .productTileActive .productTileIcon {
   background: var(--m-on-tile);
   color: #fff;
+}
+
+.mSheet .subModels {
+  margin-left: 10px;
+  border-left-color: var(--m-line);
+}
+
+.mSheet .subModel {
+  height: 36px;
+  border-color: var(--m-chip-bd);
+  background: var(--m-chip);
+  color: var(--m-text);
+  font-size: 12px;
+}
+
+.mSheet .subModelOn {
+  border-color: var(--m-on-bd);
+  background: var(--m-on);
+}
+
+.mSheet .productTileChev {
+  top: 6px;
+  right: 6px;
+  color: var(--m-muted);
 }
 
 .mSheet .productTileName {

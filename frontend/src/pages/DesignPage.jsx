@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Stage, Layer, Image as KonvaImage, Text, Rect, Transformer } from 'react-konva';
 import useImage from 'use-image';
@@ -44,6 +44,7 @@ import manBlue from '../assets/mans_tshirts/man_blue.png';
 import manGreen from '../assets/mans_tshirts/man_green.png';
 import { useI18n } from '../i18n/i18n-context';
 import { SUB_MODELS, subModelName } from '../lib/constructorModels';
+import { ProductIcon } from '../lib/productIcons';
 
 const TSHIRT_IMAGES = {
   white: manWhite,
@@ -79,8 +80,6 @@ const GEO = {
 const CATEGORIES = [
   {
     id: 'tshirt',
-    // Line icon for the product picker.
-    icon: 'M8 3 4 5 2 9l3 2 1-1v11h12V10l1 1 3-2-2-4-4-2c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z',
     label: 'მაისური',
     // Product.category this tab orders from (null = not sold yet).
     category: 'TSHIRT',
@@ -92,8 +91,6 @@ const CATEGORIES = [
   },
   {
     id: 'polo',
-    // Line icon for the product picker.
-    icon: 'M8 3 4 5 2 9l3 2 1-1v11h12V10l1 1 3-2-2-4-4-2M8 3l4 4 4-4M12 7v4M11 9h2',
     label: 'პოლო',
     category: 'POLO',
     front: tshirtFront,
@@ -102,8 +99,6 @@ const CATEGORIES = [
   },
   {
     id: 'longsleeve',
-    // Line icon for the product picker.
-    icon: 'M8 3 5 4 3 9l-1 11h3l1-8v9h12v-9l1 8h3L21 9l-2-5-3-1c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z',
     label: 'გრძელმკლავიანი მაისური',
     category: 'LONGSLEEVE',
     front: longSleeveFront,
@@ -112,8 +107,6 @@ const CATEGORIES = [
   },
   {
     id: 'polo_ls',
-    // Line icon for the product picker.
-    icon: 'M8 3 5 4 3 9l-1 11h3l1-8v9h12v-9l1 8h3L21 9l-2-5-3-1M8 3l4 4 4-4M12 7v4',
     label: 'გრძელმკლავიანი პოლო',
     category: 'POLO_LONGSLEEVE',
     front: longSleeveFront,
@@ -122,8 +115,6 @@ const CATEGORIES = [
   },
   {
     id: 'hoodie',
-    // Line icon for the product picker.
-    icon: 'M9 4c0-1 1.3-2 3-2s3 1 3 2l4 2 2 4-1 10h-3l-1-8v9H8v-9l-1 8H4L3 10l2-4 4-2zM9 4c0 2.5 1.3 4 3 4s3-1.5 3-4M10 15h4',
     label: 'ჰუდი ჯიბით',
     category: 'HOODIE',
     front: hoodieFront,
@@ -133,8 +124,6 @@ const CATEGORIES = [
   },
   {
     id: 'zip_hoodie',
-    // Line icon for the product picker.
-    icon: 'M9 4c0-1 1.3-2 3-2s3 1 3 2l4 2 2 4-1 10h-3l-1-8v9H8v-9l-1 8H4L3 10l2-4 4-2zM9 4c0 2.5 1.3 4 3 4s3-1.5 3-4M12 8v13',
     label: 'ჰუდი ელვით',
     category: 'ZIP_HOODIE',
     front: hoodieFront,
@@ -143,8 +132,6 @@ const CATEGORIES = [
   },
   {
     id: 'bag',
-    // Line icon for the product picker.
-    icon: 'M5 9h14l-1 12H6L5 9zM9 9V7a3 3 0 0 1 6 0v2',
     label: 'ჩანთა',
     category: 'BAG',
     front: bagFront,
@@ -153,8 +140,6 @@ const CATEGORIES = [
   },
   {
     id: 'hat',
-    // Line icon for the product picker.
-    icon: 'M3 16c0-5 4-9 9-9s9 4 9 9H3zM3 16h-1M12 7V5M14 16c2 0 6 .5 8 2',
     label: 'კეპი',
     category: 'CAP',
     front: hat,
@@ -163,8 +148,6 @@ const CATEGORIES = [
   },
   {
     id: 'mug',
-    // Line icon for the product picker.
-    icon: 'M5 6h11v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6zM16 9h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2',
     label: 'ჭიქა',
     category: 'MUG',
     // One 360° label (no separate back side).
@@ -174,8 +157,6 @@ const CATEGORIES = [
   },
   {
     id: 'pillow',
-    // Line icon for the product picker.
-    icon: 'M4 6c3 1 13 1 16 0-1 4-1 8 0 12-3-1-13-1-16 0 1-4 1-8 0-12z',
     label: 'ბალიშის პირი',
     category: 'PILLOW',
     front: pillow,
@@ -294,7 +275,7 @@ const SHIRT_PATH =
   'M8 3 4 5 2 9l3 2 1-1v11h12V10l1 1 3-2-2-4-4-2c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z';
 
 const ICONS = {
-  product: <Icon d={SHIRT_PATH} size={22} width={1.6} />,
+  product: <ProductIcon id="tshirt" size={22} />,
   color: (
     <Icon size={22} width={1.6}>
       <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z" />
@@ -933,6 +914,9 @@ export default function DesignPage() {
   // Sub-model picked per tab (e.g. t-shirt → GILDAN).
   const [modelChoice, setModelChoice] =
     useState({});
+  // Whether the active product's sub-models are unfolded.
+  const [subOpen, setSubOpen] =
+    useState(true);
 
   // 3D model shown for the active tab: the picked sub-model, else the tab's model.
   const tabModels =
@@ -1627,6 +1611,7 @@ export default function DesignPage() {
 
   function switchTab(id) {
     resetForTab(id);
+    setSubOpen(true);
 
     // Point the URL at a real product of this tab's category so the
     // name, price and sizes shown (and sent to the cart) match the tab.
@@ -2847,11 +2832,7 @@ export default function DesignPage() {
     </div>
   );
 
-  const productIcon = (c, size = 24) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={c.icon} />
-    </svg>
-  );
+  const productIcon = (c, size = 24) => <ProductIcon id={c.id} size={size} />;
 
   const priceLabel = (c) => {
     const from = c.category ? fromPrice(c.category) : null;
@@ -2859,52 +2840,59 @@ export default function DesignPage() {
     return from !== null ? t('{price}-დან', { price: `${from} ₾` }) : t('მალე');
   };
 
+  // Sub-models (e.g. t-shirt: classic / GILDAN) drop down under the active
+  // product's tile; tapping that tile again folds them.
+  const pickModel = (id) => {
+    setModelChoice((prev) => ({ ...prev, [activeTab]: id }));
+    setSelectedId(null);
+    setPrintRect(null);
+  };
+  const subModels = tabModels && tabModels.length > 1 && modelNames && subOpen && (
+    <div className={s.subModels} role="group" aria-label={t('მოდელი')}>
+      {tabModels.map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          aria-pressed={modelType === m.id}
+          className={`${s.subModel} ${modelType === m.id ? s.subModelOn : ''}`}
+          onClick={() => pickModel(m.id)}
+        >
+          <span className={s.subModelDot} />
+          {modelText(m)}
+        </button>
+      ))}
+    </div>
+  );
+
   const productPicker = (
     <div className={s.productGrid}>
       {visibleTabs.map((c) => {
         const active = activeTab === c.id;
+        const hasModels = (c.models?.length ?? 0) > 1;
         return (
-          <button
-            key={c.id}
-            type="button"
-            className={`${s.productTile} ${active ? s.productTileActive : ''}`}
-            aria-pressed={active}
-            onClick={() => switchTab(c.id)}
-          >
-            <span className={s.productTileIcon}>{productIcon(c)}</span>
-            <span className={s.productTileText}>
-              <span className={s.productTileName}>{t(c.label)}</span>
-              <span className={s.productTilePrice}>{priceLabel(c)}</span>
-            </span>
-          </button>
+          <Fragment key={c.id}>
+            <button
+              type="button"
+              className={`${s.productTile} ${active ? s.productTileActive : ''}`}
+              aria-pressed={active}
+              aria-expanded={hasModels && active ? subOpen : undefined}
+              onClick={() => (active && hasModels ? setSubOpen((v) => !v) : switchTab(c.id))}
+            >
+              <span className={s.productTileIcon}>{productIcon(c)}</span>
+              <span className={s.productTileText}>
+                <span className={s.productTileName}>{t(c.label)}</span>
+                <span className={s.productTilePrice}>{priceLabel(c)}</span>
+              </span>
+              {hasModels && (
+                <span className={`${s.productTileChev} ${active && subOpen ? s.productTileChevOpen : ''}`} aria-hidden="true">
+                  {MORE_ICONS.chevronDown}
+                </span>
+              )}
+            </button>
+            {active && subModels}
+          </Fragment>
         );
       })}
-    </div>
-  );
-
-  // Sub-models of the active product (e.g. t-shirt: classic / GILDAN).
-  const modelPicker = tabModels && tabModels.length > 1 && modelNames && (
-    <div className={s.block}>
-      <div className={s.blockHead}>
-        <b>{t('მოდელი')}</b>
-      </div>
-      <div className={s.modelGrid}>
-        {tabModels.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            aria-pressed={modelType === m.id}
-            className={`${s.sizeBtn} ${modelType === m.id ? s.sizeBtnActive : ''}`}
-            onClick={() => {
-              setModelChoice((prev) => ({ ...prev, [activeTab]: m.id }));
-              setSelectedId(null);
-              setPrintRect(null);
-            }}
-          >
-            {modelText(m)}
-          </button>
-        ))}
-      </div>
     </div>
   );
 
@@ -3779,10 +3767,7 @@ export default function DesignPage() {
                 ))}
               </div>
               {mTool === 'product' && (
-                <>
-                  {productPicker}
-                  {modelPicker}
-                </>
+                productPicker
               )}
               {mTool === 'color' && colorPicker}
               {mTool === 'edit' && (tool === 'image' ? imageTool : textTool)}
@@ -3961,7 +3946,6 @@ export default function DesignPage() {
             </div>
 
             {productPicker}
-            {modelPicker}
             {colorPicker}
             {sizePicker}
 

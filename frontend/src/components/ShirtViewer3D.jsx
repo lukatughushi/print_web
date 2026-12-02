@@ -115,8 +115,9 @@ const MODEL_OPTIONS = {
   // mergeSplitPrintPanels) into a wide ~34x27 cm area; back is ~22x31 cm.
   // The zipper meshes (Material429…) stay black whatever the fabric colour.
   hoodie_zip: { rotationY: 0, printFit: 'band', fabricMaterial: 'FABRIC' },
-  // cap_main.glb is exported with its brim facing -Z, so turn it around.
-  cap: { rotationY: Math.PI, printFit: 'band' },
+  // cap_main.glb (Claude Design export, processed like GILDAN): brim faces +Z;
+  // FRONT_PRINT 12x5.4 cm on the crown, BACK_PRINT 9x4.2 cm above the strap.
+  cap: { rotationY: 0, printFit: 'band', fullPrint: true },
   // tote_main.glb: square-ish front/back print panels, front faces +Z.
   tote: { rotationY: 0, printFit: 'band' },
   // polo-print.glb: one fabric mesh (buttons included, they take the colour).
