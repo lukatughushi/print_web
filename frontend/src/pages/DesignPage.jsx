@@ -1206,12 +1206,15 @@ export default function DesignPage() {
     x: printRect ? printRect.width / CANVAS_WIDTH || 1 : 1,
     y: printRect ? printRect.height / CANVAS_HEIGHT || 1 : 1,
   };
+  // Rounded up in steps of 128 so the Konva canvas is not resized on every
+  // frame while the camera eases between views.
+  const padStep = (v) => Math.max(0, Math.ceil(v / 128) * 128);
   const overlayPad = is3D && printRect && frameSize.w
     ? {
-        l: Math.max(0, Math.ceil(printRect.left / overlayScale.x)),
-        t: Math.max(0, Math.ceil(printRect.top / overlayScale.y)),
-        r: Math.max(0, Math.ceil((frameSize.w - printRect.left - printRect.width) / overlayScale.x)),
-        b: Math.max(0, Math.ceil((frameSize.h - printRect.top - printRect.height) / overlayScale.y)),
+        l: padStep(printRect.left / overlayScale.x),
+        t: padStep(printRect.top / overlayScale.y),
+        r: padStep((frameSize.w - printRect.left - printRect.width) / overlayScale.x),
+        b: padStep((frameSize.h - printRect.top - printRect.height) / overlayScale.y),
       }
     : { l: 0, t: 0, r: 0, b: 0 };
 
@@ -3960,7 +3963,11 @@ export default function DesignPage() {
                   onClick={() => showView(v)}
                 >
                   <span className={s.thumbIcon}>
-                    {v === '3d' ? ICONS.cube : productIcon(activeCat, 40)}
+                    {v === '3d'
+                      ? ICONS.cube
+                      : v === 'back' && activeCat.id === 'hat'
+                        ? <ProductIcon id="hat_back" size={40} />
+                        : productIcon(activeCat, 40)}
                   </span>
                   <span>{label}</span>
                 </button>

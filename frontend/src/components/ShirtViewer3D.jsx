@@ -1597,6 +1597,7 @@ function PrintAreaProjector({
   meshRef,
   onRect,
   side = 'front',
+  paused = false,
 }) {
   const camera = useThree(
     (state) => state.camera
@@ -1636,9 +1637,12 @@ function PrintAreaProjector({
     const mesh =
       meshRef.current;
 
+    // Free 3D orbit hides the editor overlay: nothing to follow, and
+    // projecting the print every frame would only slow phones down.
     if (
       !mesh ||
-      !onRect
+      !onRect ||
+      paused
     ) {
       return;
     }
@@ -1795,10 +1799,14 @@ function PrintAreaProjector({
     let sumY = 0;
     let sumVY = 0;
 
+    // Subdivided print meshes have tens of thousands of vertices; a few
+    // thousand evenly spread ones give the same rectangle.
+    const step = Math.max(1, Math.ceil(position.count / 3000));
+
     for (
       let i = 0;
       i < position.count;
-      i += 1
+      i += step
     ) {
       scratch.vertex
         .fromBufferAttribute(
@@ -1882,7 +1890,7 @@ function PrintAreaProjector({
     let spanHeight = maxY - minY;
 
     if (canFit) {
-      const n = position.count;
+      const n = Math.ceil(position.count / step);
       const denomU = n * sumUU - sumU * sumU;
       const denomV = n * sumVV - sumV * sumV;
 
@@ -2176,6 +2184,7 @@ export default function ShirtViewer3D({
               onPrintAreaChange
             }
             side={printSide}
+            paused={interactive}
           />
         )}
 
