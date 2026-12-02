@@ -93,6 +93,10 @@ export class Settings {
   })
   categories: { hidden: string[]; custom: { code: string; label: string; en: string; ru: string }[] };
 
+  /** Constructor sub-model names set in admin: { [modelId]: { ka, en, ru } }. Missing = built-in name. */
+  @Prop({ type: Object, default: {} })
+  modelLabels: Record<string, Record<string, string>>;
+
   /** Garment colours added in admin, on top of the built-in palette. */
   @Prop({ type: [{ _id: false, key: String, name: String, hex: String }], default: [] })
   customColors: { key: string; name: string; hex: string }[];

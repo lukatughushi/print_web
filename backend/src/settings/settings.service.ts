@@ -22,6 +22,20 @@ function cleanI18n(input: Record<string, Record<string, string>>) {
   return out;
 }
 
+/** Keeps model ids of [a-z0-9_] and their ka/en/ru names as trimmed strings. */
+function cleanModelLabels(input: Record<string, Record<string, string>>) {
+  const out: Record<string, Record<string, string>> = {};
+  for (const [id, names] of Object.entries(input ?? {}).slice(0, 50)) {
+    if (!/^[a-z0-9_]{1,40}$/.test(id) || !names || typeof names !== 'object') continue;
+    const clean: Record<string, string> = {};
+    for (const lang of ['ka', ...I18N_LANGS]) {
+      if (typeof names[lang] === 'string' && names[lang].trim()) clean[lang] = names[lang].trim().slice(0, 60);
+    }
+    if (clean.ka) out[id] = clean;
+  }
+  return out;
+}
+
 /**
  * Facebook "share" links (facebook.com/share/…) hide which page they point
  * to, so the chat button can't build a Messenger link from them. Follow the
@@ -64,6 +78,7 @@ export class SettingsService {
     if (dto.categories) await this.checkRemovedCategories(dto.categories.custom.map((c) => c.code));
     await this.get();
     const patch: UpdateSettingsDto = dto.i18n ? { ...dto, i18n: cleanI18n(dto.i18n) } : { ...dto };
+    if (patch.modelLabels) patch.modelLabels = cleanModelLabels(patch.modelLabels);
     if (patch.chatMessenger) patch.chatMessenger = await resolveFacebookShare(patch.chatMessenger);
     return this.settingsModel.findOneAndUpdate({ key: 'site' }, patch, { new: true, runValidators: true }).exec();
   }

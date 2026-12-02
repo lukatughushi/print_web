@@ -91,4 +91,6 @@ export class UpdateSettingsDto {
   heroRack?: HeroRackItemDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(24) @ValidateNested({ each: true }) @Type(() => HomeTileDto)
   homeTiles?: HomeTileDto[];
+  /** Constructor sub-model names: { [modelId]: { ka, en, ru } }. */
+  @IsOptional() @IsObject() modelLabels?: Record<string, Record<string, string>>;
 }

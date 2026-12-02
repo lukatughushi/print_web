@@ -10,6 +10,7 @@ import {
   SIZE_ORDER,
   unregisterColor,
 } from '../../lib/catalog';
+import { SUB_MODEL_TABS, SUB_MODELS } from '../../lib/constructorModels';
 import { gel, getErrorMessage } from './adminShared';
 import s from './Admin.module.css';
 
@@ -210,6 +211,87 @@ function NewTabCard({ label, category, onCreated }) {
   );
 }
 
+const LANG_FIELDS = [['ka', 'ქართულად'], ['en', 'English'], ['ru', 'Русский']];
+
+/** Names of the constructor's sub-models (e.g. t-shirt: კლასიკური / GILDAN). */
+function ModelNamesCard({ saved, onSave, busy }) {
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState(saved);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const valueOf = (m, lang) => names[m.id]?.[lang] ?? (lang === 'ka' ? m.label : '');
+  const change = (id, lang, value) => {
+    setNotice('');
+    setError('');
+    setNames((n) => {
+      const model = Object.values(SUB_MODELS).flat().find((x) => x.id === id);
+      const current = n[id] ?? { ka: model.label };
+      return { ...n, [id]: { ...current, [lang]: value } };
+    });
+  };
+  const dirty = JSON.stringify(names) !== JSON.stringify(saved);
+
+  const save = async () => {
+    const all = Object.values(SUB_MODELS).flat();
+    if (all.some((m) => !valueOf(m, 'ka').trim())) return setError('ქართული სახელი ცარიელი არ უნდა იყოს');
+    const next = {};
+    for (const m of all) {
+      if (!names[m.id]) continue;
+      next[m.id] = Object.fromEntries(LANG_FIELDS.map(([l]) => [l, valueOf(m, l).trim()]).filter(([, v]) => v));
+    }
+    const stored = await onSave(next);
+    if (!stored) return;
+    setNames(stored);
+    setNotice('შენახულია — კონსტრუქტორში მაშინვე ჩანს.');
+  };
+
+  return (
+    <div className={s.card}>
+      <button type="button" className={s.foldHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span className={s.foldTitle}>ქვე-კატეგორიები (მოდელები)</span>
+        <span className={s.foldMeta}>{dirty && <span className={s.foldDirty}>შეუნახავი</span>}</span>
+        <span className={`${s.foldChevron} ${open ? s.foldChevronOpen : ''}`} aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className={`${s.section} ${s.foldBody}`}>
+          {error && <div className={s.error}>{error}</div>}
+          {notice && <div className={s.success}>{notice}</div>}
+          <span className={s.hint}>
+            ღილაკების სახელები კონსტრუქტორის „მოდელი“ ბლოკში. ქართული სავალდებულოა; English / Русский ცარიელი თუ დარჩა, ქართული გამოჩნდება.
+          </span>
+          {SUB_MODEL_TABS.map(([tab, tabLabel]) => (
+            <div key={tab} className={s.field}>
+              <span className={s.label}>{tabLabel}</span>
+              {SUB_MODELS[tab].map((m, i) => (
+                <div key={m.id} className={s.chipsPick} style={{ alignItems: 'center' }}>
+                  {LANG_FIELDS.map(([l, lName]) => (
+                    <input
+                      key={l}
+                      className={s.input}
+                      style={{ maxWidth: 180 }}
+                      value={valueOf(m, l)}
+                      maxLength={60}
+                      onChange={(e) => change(m.id, l, e.target.value)}
+                      placeholder={lName}
+                      aria-label={`${tabLabel}, მოდელი ${i + 1} — ${lName}`}
+                    />
+                  ))}
+                  {i === 0 && <span className={s.hint}>ნაგულისხმევი</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className={s.formFoot}>
+            <button type="button" className={s.btnGhost} onClick={() => { setNames(saved); setError(''); }} disabled={busy || !dirty}>გაუქმება</button>
+            <button type="button" className={s.btnPrimary} onClick={save} disabled={busy || !dirty}>{busy ? 'ინახება…' : 'შენახვა'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** One constructor tab's product, folded by default. */
 function TabCard({ label, product, onSaved, addPaletteColor }) {
   const [open, setOpen] = useState(false);
@@ -392,6 +474,7 @@ function TabCard({ label, product, onSaved, addPaletteColor }) {
 export default function ConstructorPage() {
   const [products, setProducts] = useState(null);
   const [customColors, setCustomColors] = useState([]);
+  const [modelLabels, setModelLabels] = useState({});
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -402,6 +485,7 @@ export default function ConstructorPage() {
         const colors = st.data?.customColors || [];
         registerColors(colors);
         setCustomColors(colors);
+        setModelLabels(st.data?.modelLabels || {});
         setProducts(Array.isArray(p.data) ? p.data : []);
       })
       .catch((e) => setError(getErrorMessage(e, 'მონაცემები ვერ ჩაიტვირთა')));
@@ -440,6 +524,22 @@ export default function ConstructorPage() {
     if (await savePalette(customColors.filter((c) => c.key !== key))) unregisterColor(key);
   };
 
+  const saveModelLabels = async (next) => {
+    setBusy(true);
+    setError('');
+    try {
+      const { data } = await api.patch('/api/settings', { modelLabels: next });
+      const stored = data.modelLabels || {};
+      setModelLabels(stored);
+      return stored;
+    } catch (err) {
+      setError(getErrorMessage(err, 'სახელები ვერ შეინახა'));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onSaved = (updated) => setProducts((list) => list.map((p) => (p.id === updated.id ? updated : p)));
   const onCreated = (created) => setProducts((list) => [...list, created]);
 
@@ -474,6 +574,8 @@ export default function ConstructorPage() {
           </div>
         )}
       </div>
+
+      <ModelNamesCard saved={modelLabels} onSave={saveModelLabels} busy={busy} />
 
       {TABS.map(([category, label]) => {
         const product = products.find((p) => p.category === category);

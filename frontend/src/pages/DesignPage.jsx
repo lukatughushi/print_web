@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { Stage, Layer, Image as KonvaImage, Text, Rect, Transformer } from 'react-konva';
 import useImage from 'use-image';
 import useCartStore from '../store/cartStore';
+import useFavStore from '../store/favStore';
 import api, { getErrorMessage } from '../lib/api';
 import { API_URL } from '../lib/config';
 import { useAuth } from '../context/auth-context';
@@ -42,6 +43,7 @@ import manRed from '../assets/mans_tshirts/man_red.png';
 import manBlue from '../assets/mans_tshirts/man_blue.png';
 import manGreen from '../assets/mans_tshirts/man_green.png';
 import { useI18n } from '../i18n/i18n-context';
+import { SUB_MODELS, subModelName } from '../lib/constructorModels';
 
 const TSHIRT_IMAGES = {
   white: manWhite,
@@ -85,6 +87,8 @@ const CATEGORIES = [
     front: tshirtFront,
     back: tshirtBack,
     hasBack: true,
+    // Sub-models the customer can pick (3D model ids); the first is the default.
+    models: SUB_MODELS.tshirt,
   },
   {
     id: 'polo',
@@ -125,6 +129,7 @@ const CATEGORIES = [
     front: hoodieFront,
     back: hoodieBack,
     hasBack: true,
+    models: SUB_MODELS.hoodie,
   },
   {
     id: 'zip_hoodie',
@@ -196,7 +201,7 @@ const MODEL_TYPE_BY_TAB = {
 
 // 3D models with a BACK_PRINT surface. On these the Front/Back buttons also
 // switch which side's design is being edited.
-const BACK_PRINT_MODELS = new Set(['male', 'cap', 'hoodie', 'hoodie_zip', 'tote', 'polo', 'polo_ls', 'longsleeve', 'pillow']);
+const BACK_PRINT_MODELS = new Set(['male', 'gildan', 'gildan2', 'gildan_hoodie', 'cap', 'hoodie', 'hoodie_zip', 'tote', 'polo', 'polo_ls', 'longsleeve', 'pillow']);
 
 const EMPTY_SIDE = { images: [], textObjects: [] };
 const EMPTY_DESIGN = { front: EMPTY_SIDE, back: EMPTY_SIDE };
@@ -348,14 +353,42 @@ const ICONS = {
   cube: <Icon d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3zM4 7.5 12 12l8-4.5M12 12v9" size={16} />,
 };
 
-const TOOLS = [
-  { id: 'product', label: 'პროდუქტი' },
-  { id: 'color', label: 'ფერი' },
-  { id: 'text', label: 'ტექსტი' },
-  { id: 'image', label: 'სურათი' },
-];
-
 const formatPrice = (value) => `${Number(value).toFixed(2)} ₾`;
+
+// Below this width the constructor is a step-by-step flow (phones, small
+// tablets); above it, a product page with the design tools on the right.
+const MOBILE_QUERY = '(max-width: 999px)';
+
+function useMediaQuery(query) {
+  const [match, setMatch] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}
+
+// Steps of the phone layout.
+const STEPS = ['პროდუქტი', 'ფერი და ზომა', 'დიზაინი', 'შეკვეთა'];
+
+const MORE_ICONS = {
+  heart: <Icon d="M12 20s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9.3 5c-2.3 4.6-9.3 9-9.3 9z" size={22} width={1.8} />,
+  brush: <Icon d="M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2L14 4zM4 20l3-3" size={20} width={1.8} />,
+  chevronDown: <Icon d="m6 9 6 6 6-6" size={20} width={2} />,
+  chevronUp: <Icon d="m6 15 6-6 6 6" size={20} width={2} />,
+  minus: <Icon d="M5 12h14" size={18} width={2} />,
+  plus: <Icon d="M12 5v14M5 12h14" size={18} width={2} />,
+  bookmark: <Icon d="M6 3h12v18l-6-4-6 4V3z" size={18} width={1.8} />,
+  truck: <Icon d="M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01" size={18} width={1.8} />,
+  arrowLeft: <Icon d="M19 12H5m6-6-6 6 6 6" size={20} width={2} />,
+  arrowRight: <Icon d="M5 12h14m-6-6 6 6-6 6" size={20} width={2} />,
+  check: <Icon d="m5 12 5 5 9-10" size={20} width={2.2} />,
+};
 
 const CANVAS_WIDTH = EDITOR_W;
 const CANVAS_HEIGHT = EDITOR_H;
@@ -846,7 +879,7 @@ function TextItem({
 ═══════════════════════════════════════════════════════════ */
 
 export default function DesignPage() {
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const { productId } =
     useParams();
 
@@ -896,9 +929,27 @@ export default function DesignPage() {
   const [side, setSide] =
     useState('front');
 
-  // 3D model shown for the active tab (one model per product).
+  // Sub-model picked per tab (e.g. t-shirt → GILDAN).
+  const [modelChoice, setModelChoice] =
+    useState({});
+
+  // 3D model shown for the active tab: the picked sub-model, else the tab's model.
+  const tabModels =
+    CATEGORIES.find((c) => c.id === activeTab)?.models;
   const modelType =
+    (tabModels && (tabModels.find((m) => m.id === modelChoice[activeTab]) ?? tabModels[0]).id) ||
     MODEL_TYPE_BY_TAB[activeTab];
+  // Sub-model names set in admin (settings.modelLabels); null until settings load.
+  const [modelNames, setModelNames] =
+    useState(null);
+  const modelText = (m) => {
+    const name = subModelName(m, modelNames, lang);
+    return name.translated ? name.text : t(name.text);
+  };
+  const modelLabel =
+    tabModels && tabModels.length > 1 && modelType !== tabModels[0].id
+      ? subModelName(tabModels.find((m) => m.id === modelType), modelNames, 'ka').text
+      : null;
 
   // Designs and undo history are kept per product.
   const designKey =
@@ -1070,6 +1121,50 @@ export default function DesignPage() {
 
   const viewerRef =
     useRef(null);
+
+  // Layout: steps on phones, a product page on wider screens. Only one is
+  // rendered at a time, so the editor and the 3D view exist once.
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const [step, setStep] = useState(1);
+  const [designOpen, setDesignOpen] = useState(true);
+  const favIds = useFavStore((st) => st.ids);
+  const toggleFav = useFavStore((st) => st.toggle);
+
+  // Flat products are drawn at 400x500; they shrink to fit the preview box.
+  const stageBoxRef = useRef(null);
+  const [flatScale, setFlatScale] = useState(1);
+  useEffect(() => {
+    const el = stageBoxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const fit = () => {
+      const { width, height } = el.getBoundingClientRect();
+      const padY = isMobile ? 16 : 64;
+      setFlatScale(Math.max(0.3, Math.min(1, (width - 24) / 400, (height - padY * 2) / 500)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isMobile, loading, is3D]);
+
+  // The page fills the screen under the site's header, whatever its height.
+  useEffect(() => {
+    const header = document.querySelector('header');
+    if (!header) return undefined;
+    const set = () =>
+      document.documentElement.style.setProperty('--site-nav-h', `${header.offsetHeight}px`);
+    set();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(set) : null;
+    ro?.observe(header);
+    return () => ro?.disconnect();
+  }, []);
+
+  // Phones: picking something on the garment opens the design step.
+  const [stepSelFor, setStepSelFor] = useState(selectedId);
+  if (stepSelFor !== selectedId) {
+    setStepSelFor(selectedId);
+    if (isMobile && selectedId) setStep(3);
+  }
 
   const shirtHex =
     colorInfo(shirtColor)?.hex ?? '#ffffff';
@@ -2206,6 +2301,7 @@ export default function DesignPage() {
       if (draft.size) setSize(draft.size);
       if (draft.quantity > 0) setQuantity(draft.quantity);
     }
+    if (draft.modelChoice && typeof draft.modelChoice === 'object') setModelChoice(draft.modelChoice);
     // Runs once the draft and the products are both loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftLoaded, loading]);
@@ -2214,18 +2310,21 @@ export default function DesignPage() {
   useEffect(() => {
     if (!draftReady.current) return undefined;
     const timer = setTimeout(
-      () => saveDraft({ designsByTab, shirtColor, activeTab, side, size, quantity }),
+      () => saveDraft({ designsByTab, shirtColor, activeTab, side, size, quantity, modelChoice }),
       600,
     );
     return () => clearTimeout(timer);
-  }, [designsByTab, shirtColor, activeTab, side, size, quantity]);
+  }, [designsByTab, shirtColor, activeTab, side, size, quantity, modelChoice]);
 
   // Support contacts, for the "other colour?" button in the colour panel.
   const [hasChat, setHasChat] = useState(false);
   useEffect(() => {
     api.get('/api/settings')
-      .then((r) => setHasChat(chatChannels(r.data).length > 0))
-      .catch(() => {});
+      .then((r) => {
+        setHasChat(chatChannels(r.data).length > 0);
+        setModelNames(r.data?.modelLabels || {});
+      })
+      .catch(() => setModelNames({}));
   }, []);
 
   /* ── Account: saved designs and image library ─────────── */
@@ -2605,7 +2704,7 @@ export default function DesignPage() {
       // The customer's own design: name the item by its type, not by the
       // catalogue design it was started from.
       productName:
-        activeCat.label,
+        modelLabel ? `${activeCat.label} ${modelLabel}` : activeCat.label,
 
       basePrice:
         priceOf(orderProduct),
@@ -2698,764 +2797,730 @@ export default function DesignPage() {
   const canUndo = historyStep > 0;
   const canRedo = historyStep < history.length - 1;
 
-  return (
-    <div className={s.page}>
-      {/* TOOL RAIL */}
+  /* ── Shared pieces of both layouts ─────────────────────── */
 
-      <nav className={s.rail} aria-label={t('ინსტრუმენტები')}>
-        {TOOLS.map((tl) => (
+  const hasBackView = is3D ? supportsBackPrint : !!activeCat.hasBack;
+  // Which preview is showing: front, back or the free-turning 3D model.
+  const activeView = is3D ? (is3DMode ? '3d' : view3d) : side;
+  const showView = (v) => {
+    if (v === '3d') {
+      if (!is3DMode) toggle3DMode();
+      return;
+    }
+    if (is3D) {
+      if (is3DMode) setIs3DMode(false);
+      if (v === 'back') showBack();
+      else showFront();
+    } else {
+      goToSide(v);
+    }
+  };
+  const viewOptions = [
+    ['front', t(GEO.front)],
+    ...(hasBackView ? [['back', t(GEO.back)]] : []),
+    ...(is3D ? [['3d', '3D']] : []),
+  ];
+  const sideLabel = editSide === 'back' ? t(GEO.back) : t(GEO.front);
+  const totalText = unitPrice !== null ? formatPrice(unitPrice * quantity) : '—';
+  const canOrder = !!orderProduct && !outOfStock;
+  const isFav = !!orderProduct && favIds.includes(orderProduct.id);
+  const sizeText = oneSize ? t('ერთი ზომა') : selectedSize;
+  const textValue = editingText ? editingText.text : textInput;
+  const fontSizeNow = Math.round(selectedText?.fontSize ?? fontSize);
+  const toolOpen = tool === 'text' || tool === 'image';
+
+  const changeFontSize = (delta) => {
+    const next = clampFont(fontSizeNow + delta);
+    if (selectedText) updateText(selectedText.id, { fontSize: next });
+    else handleFontSizeChange(next);
+  };
+
+  const stepper = (value, onMinus, onPlus, label) => (
+    <div className={s.stepper}>
+      <button type="button" aria-label={`${label} −`} onClick={onMinus}>{MORE_ICONS.minus}</button>
+      <span>{value}</span>
+      <button type="button" aria-label={`${label} +`} onClick={onPlus}>{MORE_ICONS.plus}</button>
+    </div>
+  );
+
+  const productIcon = (c, size = 24) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={c.icon} />
+    </svg>
+  );
+
+  const priceLabel = (c) => {
+    const from = c.category ? fromPrice(c.category) : null;
+    if (ctorFor(c.category)?.inStock === false) return t('მარაგში არ არის');
+    return from !== null ? t('{price}-დან', { price: `${from} ₾` }) : t('მალე');
+  };
+
+  const productPicker = (
+    <div className={s.productGrid}>
+      {visibleTabs.map((c) => {
+        const active = activeTab === c.id;
+        return (
           <button
-            key={tl.id}
+            key={c.id}
             type="button"
-            className={`${s.railBtn} ${tool === tl.id ? s.railBtnActive : ''}`}
-            aria-pressed={tool === tl.id}
-            onClick={() => setTool(tl.id)}
+            className={`${s.productTile} ${active ? s.productTileActive : ''}`}
+            aria-pressed={active}
+            onClick={() => switchTab(c.id)}
           >
-            {ICONS[tl.id]}
-            {t(tl.label)}
+            <span className={s.productTileIcon}>{productIcon(c)}</span>
+            <span className={s.productTileText}>
+              <span className={s.productTileName}>{t(c.label)}</span>
+              <span className={s.productTilePrice}>{priceLabel(c)}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // Sub-models of the active product (e.g. t-shirt: classic / GILDAN).
+  const modelPicker = tabModels && tabModels.length > 1 && modelNames && (
+    <div className={s.block}>
+      <div className={s.blockHead}>
+        <b>{t('მოდელი')}</b>
+      </div>
+      <div className={s.modelGrid}>
+        {tabModels.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            aria-pressed={modelType === m.id}
+            className={`${s.sizeBtn} ${modelType === m.id ? s.sizeBtnActive : ''}`}
+            onClick={() => {
+              setModelChoice((prev) => ({ ...prev, [activeTab]: m.id }));
+              setSelectedId(null);
+              setPrintRect(null);
+            }}
+          >
+            {modelText(m)}
           </button>
         ))}
-      </nav>
+      </div>
+    </div>
+  );
 
-      {/* TOOL PANEL + LAYERS */}
-
-      <aside className={s.toolPanel}>
-        <div className={s.toolBody}>
-          {tool === 'product' && (
-            <>
-              <div>
-                <div className={s.panelTitle}>{t('პროდუქტი')}</div>
-                <div className={s.panelSub}>{t('აირჩიეთ ტიპი და მოდელი')}</div>
-              </div>
-
-              <div className={s.productList}>
-                {visibleTabs.map((c) => {
-                  const from = c.category ? fromPrice(c.category) : null;
-                  const tabProduct = ctorFor(c.category);
-                  const soldOut = tabProduct?.inStock === false;
-                  const active = activeTab === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`${s.productRow} ${active ? s.productRowActive : ''}`}
-                      aria-pressed={active}
-                      onClick={() => switchTab(c.id)}
-                    >
-                      <span className={s.productIcon} aria-hidden="true">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                          <path d={c.icon} />
-                        </svg>
-                      </span>
-                      <span className={s.productRowName}>{t(c.label)}</span>
-                      <span className={s.productRowPrice}>
-                        {soldOut
-                          ? t('მარაგში არ არის')
-                          : from !== null ? t('{price}-დან', { price: `${from} ₾` }) : t('მალე')}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-
-            </>
-          )}
-
-          {tool === 'color' && (
-            <>
-              <div>
-                <div className={s.panelTitle}>{t('ფერი')}</div>
-                <div className={s.panelSub}>{t('არჩეული:')} {t(shirtColorInfo.name)}</div>
-              </div>
-
-              <div className={s.swatchGrid}>
-                {colorOptions.map((c) => (
-                  <button
-                    key={c.key}
-                    type="button"
-                    className={s.swatchBtn}
-                    aria-pressed={shirtColor === c.key}
-                    onClick={() => setShirtColor(c.key)}
-                  >
-                    <span
-                      className={`${s.swatch} ${
-                        shirtColor === c.key ? s.swatchActive : ''
-                      }`}
-                      style={{ background: c.hex }}
-                    />
-                    <span className={s.swatchName}>{t(c.name)}</span>
-                  </button>
-                ))}
-              </div>
-
-              {hasChat && (
-                <button
-                  type="button"
-                  className={s.otherColor}
-                  onClick={(e) => { e.stopPropagation(); openChat(t('სხვა ფერი გინდა? მოგვწერე')); }}
-                >
-                  <span className={s.otherColorIcon} aria-hidden="true">+</span>
-                  <span>
-                    <span className={s.otherColorTitle}>{t('სხვა ფერი?')}</span>
-                    <span className={s.otherColorText}>{t('სასურველი ფერი ვერ იპოვე? მოგვწერე')}</span>
-                  </span>
-                </button>
-              )}
-            </>
-          )}
-
-          {tool === 'text' && (
-            <>
-              <div>
-                <div className={s.panelTitle}>{t('ტექსტი')}</div>
-                <div className={s.panelSub}>
-                  {editingText
-                    ? t('დაარედაქტირეთ არჩეული ტექსტი')
-                    : t('ჩაწერეთ და დაამატეთ ახალი ტექსტი')}
-                </div>
-              </div>
-
-              <textarea
-                className={s.textArea}
-                rows={3}
-                placeholder={t('ჩაწერე ტექსტი…')}
-                value={editingText ? editingText.text : textInput}
-                onChange={(e) => editText(e.target.value)}
-                onKeyDown={(e) => {
-                  // Enter finishes this text (Shift+Enter: a new line).
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    finishText();
-                  }
-                }}
-                onBlur={finishText}
-              />
-
-              <div className={s.field}>
-                <div className={s.fieldLabel}>{t('შრიფტი')}</div>
-                <div className={s.fontGrid}>
-                  {WEB_FONTS.map((f) => {
-                    const active =
-                      (selectedText?.fontFamily ?? fontFamily) === f.family;
-                    return (
-                      <button
-                        key={f.family}
-                        type="button"
-                        aria-pressed={active}
-                        className={`${s.fontCard} ${active ? s.fontCardActive : ''}`}
-                        onClick={() => pickFont(f.family)}
-                      >
-                        <span
-                          className={s.fontSample}
-                          style={{ fontFamily: `'${f.family}'` }}
-                        >
-                          {t('Aa ა')}
-                        </span>
-                        <span className={s.fontName}>{f.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <select
-                  className={s.select}
-                  aria-label={t('სხვა შრიფტები')}
-                  value={
-                    FONT_FAMILIES.includes(selectedText?.fontFamily ?? fontFamily)
-                      ? selectedText?.fontFamily ?? fontFamily
-                      : ''
-                  }
-                  onChange={(e) => e.target.value && pickFont(e.target.value)}
-                >
-                  <option value="">{t('სხვა შრიფტები…')}</option>
-                  {FONT_FAMILIES.map((family) => (
-                    <option key={family} value={family}>
-                      {family}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className={s.sliders}>
-                <label className={s.sliderField}>
-                  <span className={s.sliderHead}>
-                    <span>{t('ზომა')}</span>
-                    <b>{Math.round(selectedText?.fontSize ?? fontSize)} px</b>
-                  </span>
-                  <input
-                    type="range"
-                    min="8"
-                    max="120"
-                    value={Math.round(selectedText?.fontSize ?? fontSize)}
-                    onChange={(e) =>
-                      selectedText
-                        ? updateText(
-                            selectedText.id,
-                            { fontSize: clampFont(+e.target.value) },
-                            false
-                          )
-                        : handleFontSizeChange(+e.target.value)
-                    }
-                    onPointerUp={() => selectedText && commitHistory()}
-                    onKeyUp={() => selectedText && commitHistory()}
-                  />
-                </label>
-
-                {selectedText && (
-                  <div className={s.sliderPair}>
-                    <label className={s.sliderField}>
-                      <span className={s.sliderHead}>
-                        <span>{t('ინტერვალი')}</span>
-                        <b>{selectedText.letterSpacing ?? 0}</b>
-                      </span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="20"
-                        value={selectedText.letterSpacing ?? 0}
-                        onChange={(e) =>
-                          updateText(
-                            selectedText.id,
-                            { letterSpacing: +e.target.value },
-                            false
-                          )
-                        }
-                        onPointerUp={commitHistory}
-                        onKeyUp={commitHistory}
-                      />
-                    </label>
-
-                    <label className={s.sliderField}>
-                      <span className={s.sliderHead}>
-                        <span>{t('ბრუნვა')}</span>
-                        <b>{selectedText.rotation ?? 0}°</b>
-                      </span>
-                      <input
-                        type="range"
-                        min="-180"
-                        max="180"
-                        value={selectedText.rotation ?? 0}
-                        onChange={(e) =>
-                          updateText(
-                            selectedText.id,
-                            { rotation: clampRot(+e.target.value) },
-                            false
-                          )
-                        }
-                        onPointerUp={commitHistory}
-                        onKeyUp={commitHistory}
-                      />
-                    </label>
-                  </div>
-                )}
-              </div>
-
-              <div className={s.field}>
-                <div className={s.fieldLabel}>{t('ტექსტის ფერი')}</div>
-                <div className={s.textColors}>
-                  {TEXT_COLORS.map((c) => {
-                    const active = (selectedText?.fill ?? textColor) === c;
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        aria-label={c}
-                        aria-pressed={active}
-                        className={`${s.textSwatch} ${active ? s.swatchActive : ''}`}
-                        style={{ background: c }}
-                        onClick={() => {
-                          setTextColor(c);
-                          if (selectedText) updateText(selectedText.id, { fill: c });
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-
-              {selectedText && (
-                <button
-                  type="button"
-                  className={s.linkBtn}
-                  onClick={() =>
-                    updateText(selectedText.id, {
-                      fontFamily: DEFAULT_FONT,
-                      fontWeight: 'normal',
-                      fontStyle: 'normal',
-                      fontSize: 28,
-                      lineHeight: 1,
-                      letterSpacing: 0,
-                      textScaleX: 1,
-                      textScaleY: 1,
-                      rotation: 0,
-                      fill: '#1a1a1a',
-                    })
-                  }
-                >
-                  {t('პარამეტრების დარესეტება')}
-                </button>
-              )}
-
-              <button
-                type="button"
-                className={s.dashedBtn}
-                onClick={handleAddText}
-              >
-                {t('+ ახალი ტექსტის დამატება')}
-              </button>
-            </>
-          )}
-
-          {tool === 'image' && (
-            <>
-              <div>
-                <div className={s.panelTitle}>{t('სურათი')}</div>
-                <div className={s.panelSub}>{t('ატვირთეთ ლოგო ან ფოტო')}</div>
-              </div>
-
-              <button
-                type="button"
-                className={`${s.dropzone} ${dropActive ? s.dropzoneActive : ''}`}
-                onClick={() => uploadInputRef.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDropActive(true);
-                }}
-                onDragLeave={() => setDropActive(false)}
-                onDrop={handleDrop}
-              >
-                <span className={s.dropIcon}>{ICONS.upload}</span>
-                <span className={s.dropTitle}>{t('ჩააგდეთ ფაილი ან აირჩიეთ')}</span>
-                <span className={s.dropHint}>PNG, JPG, WEBP, GIF</span>
-              </button>
-
-              <input
-                ref={uploadInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                hidden
-                onChange={handlePhotoUpload}
-              />
-
-              {selectedImage ? (
-                <>
-                  <div className={s.sliders}>
-                    <label className={s.sliderField}>
-                      <span className={s.sliderHead}>
-                        <span>{t('მასშტაბი')}</span>
-                        <b>{Math.round((selectedImage.scale ?? 1) * 100)}%</b>
-                      </span>
-                      <input
-                        type="range"
-                        min="10"
-                        max="300"
-                        value={Math.round((selectedImage.scale ?? 1) * 100)}
-                        onChange={(e) =>
-                          updateImage(
-                            selectedImage.id,
-                            { scale: clampScale(+e.target.value / 100) },
-                            false
-                          )
-                        }
-                        onPointerUp={commitHistory}
-                        onKeyUp={commitHistory}
-                      />
-                    </label>
-
-                    <label className={s.sliderField}>
-                      <span className={s.sliderHead}>
-                        <span>{t('ბრუნვა')}</span>
-                        <b>{selectedImage.rotation ?? 0}°</b>
-                      </span>
-                      <input
-                        type="range"
-                        min="-180"
-                        max="180"
-                        value={selectedImage.rotation ?? 0}
-                        onChange={(e) =>
-                          updateImage(
-                            selectedImage.id,
-                            { rotation: clampRot(+e.target.value) },
-                            false
-                          )
-                        }
-                        onPointerUp={commitHistory}
-                        onKeyUp={commitHistory}
-                      />
-                    </label>
-                  </div>
-
-                  <div className={s.field}>
-                    <div className={s.fieldLabel}>{t('პოზიცია')}</div>
-                    <div className={s.alignRow}>
-                      {[
-                        ['l', t('მარცხნივ')],
-                        ['c', t('ცენტრში')],
-                        ['r', t('მარჯვნივ')],
-                      ].map(([id, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          className={s.alignBtn}
-                          onClick={() => alignSelectedImage(id)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                images.length > 0 && (
-                  <div className={s.hintBox}>
-                    {t('აირჩიეთ სურათი ლეიერებიდან ან კანვასზე, რომ შეცვალოთ')}
-                  </div>
-                )
-              )}
-
-              {user ? (
-                <div className={s.library}>
-                  <div className={s.libraryHead}>
-                    <span>{t('ჩემი სურათები')}</span>
-                    <Link to="/account?tab=media" className={s.libraryAll}>{t('მართვა')}</Link>
-                  </div>
-                  {myMedia === null ? (
-                    <div className={s.libraryHint}>{t('იტვირთება…')}</div>
-                  ) : myMedia.length === 0 ? (
-                    <div className={s.libraryHint}>{t('ატვირთული სურათები აქ შეინახება — სხვა დიზაინშიც ერთი დაჭერით გამოიყენებ.')}</div>
-                  ) : (
-                    <div className={s.libraryGrid}>
-                      {myMedia.slice(0, 30).map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={s.libraryItem}
-                          onClick={() => addLibraryImage(m)}
-                          title={`${t('დამატება:')} ${m.name}`}
-                        >
-                          <img src={`${API_URL}${m.url}`} alt={m.name} loading="lazy" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className={s.libraryHint}>
-                  <Link to="/login" state={{ from: location }} className={s.libraryAll}>{t('შედი ანგარიშზე')}</Link> — {t('ატვირთული სურათები შეინახება და სხვა დიზაინშიც გამოიყენებ.')}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className={s.layers}>
-          <div className={s.layersHead}>
-            {ICONS.layers}
-            <span>{t('ლეიერები')}</span>
-            <span className={s.countBadge}>{layerList.length}</span>
-            {supportsBackPrint && (
-              <span className={s.layersSide}>
-                {editSide === 'back' ? t(GEO.back) : t(GEO.front)}
-              </span>
-            )}
-          </div>
-
-          {layerList.length === 0 ? (
-            <div className={s.layersEmpty}>
-              {t('ჯერ ობიექტები არ არის, დაამატეთ ტექსტი ან სურათი')}
-            </div>
-          ) : (
-            <div className={s.layerList}>
-              {layerList.map(({ kind, node }, index) => {
-                const isText = kind === 'text';
-                const hidden = node.visible === false;
-                const active = selectedId === node.id;
-                const fallbackName = isText
-                  ? node.text || t('ტექსტი')
-                  : node.name || t('სურათი');
-
-                return (
-                  <div
-                    key={`${kind}-${node.id}`}
-                    className={`${s.layerRow} ${active ? s.layerRowActive : ''} ${
-                      hidden ? s.layerRowHidden : ''
-                    }`}
-                    onClick={() => !hidden && selectObject(node.id, kind)}
-                  >
-                    <span className={s.layerGlyph}>
-                      {isText ? 'T' : <img src={node.src} alt="" />}
-                    </span>
-
-                    <div className={s.layerText}>
-                      <input
-                        className={s.layerName}
-                        value={node.layerName ?? fallbackName}
-                        aria-label={t('ლეიერის სახელი')}
-                        onChange={(e) =>
-                          renameLayer(kind, node.id, e.target.value)
-                        }
-                      />
-                      <span className={s.layerKind}>
-                        {isText
-                          ? `${t('ტექსტი')} · ${fontLabel(node.fontFamily ?? 'Arial')}`
-                          : `${t('სურათი')} · ${Math.round((node.scale ?? 1) * 100)}%`}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      className={s.iconBtn}
-                      title={hidden ? t('გამოჩენა') : t('დამალვა')}
-                      aria-label={hidden ? t('ობიექტის გამოჩენა') : t('ობიექტის დამალვა')}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleLayerVisibility(kind, node.id);
-                      }}
-                    >
-                      {hidden ? ICONS.eyeOff : ICONS.eye}
-                    </button>
-                    <button
-                      type="button"
-                      className={s.iconBtnSm}
-                      title={t('ზემოთ')}
-                      aria-label={t('ზემოთ გადატანა')}
-                      disabled={index === 0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        moveLayer(node.id, 1);
-                      }}
-                    >
-                      {ICONS.up}
-                    </button>
-                    <button
-                      type="button"
-                      className={s.iconBtnSm}
-                      title={t('ქვემოთ')}
-                      aria-label={t('ქვემოთ გადატანა')}
-                      disabled={index === layerList.length - 1}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        moveLayer(node.id, -1);
-                      }}
-                    >
-                      {ICONS.down}
-                    </button>
-                    <button
-                      type="button"
-                      className={`${s.iconBtn} ${s.iconBtnDanger}`}
-                      title={t('წაშლა')}
-                      aria-label={t('ობიექტის წაშლა')}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteLayer(kind, node.id);
-                      }}
-                    >
-                      {ICONS.trash}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </aside>
-
-      {/* STAGE */}
-
-      <main className={s.stage}>
-        <div className={s.stageTopLeft}>
+  const colorPicker = (
+    <div className={s.block}>
+      <div className={s.blockHead}>
+        <b>{t('ფერი')}</b>
+        <span>{t(shirtColorInfo.name)}</span>
+      </div>
+      <div className={s.swatches}>
+        {colorOptions.map((c) => (
           <button
+            key={c.key}
             type="button"
-            className={s.floatBtn}
-            title={t('დაბრუნება (Ctrl+Z)')}
-            aria-label={t('დაბრუნება')}
-            disabled={!canUndo}
-            onClick={undo}
-          >
-            {ICONS.undo}
-          </button>
-          <button
-            type="button"
-            className={s.floatBtn}
-            title={t('გამეორება (Ctrl+Y)')}
-            aria-label={t('გამეორება')}
-            disabled={!canRedo}
-            onClick={redo}
-          >
-            {ICONS.redo}
-          </button>
-        </div>
+            title={t(c.name)}
+            aria-label={t(c.name)}
+            aria-pressed={shirtColor === c.key}
+            className={`${s.swatch} ${shirtColor === c.key ? s.swatchActive : ''}`}
+            style={{ background: c.hex }}
+            onClick={() => setShirtColor(c.key)}
+          />
+        ))}
+      </div>
+      {hasChat && (
+        <button
+          type="button"
+          className={s.otherColor}
+          onClick={(e) => { e.stopPropagation(); openChat(t('სხვა ფერი გინდა? მოგვწერე')); }}
+        >
+          {t('სასურველი ფერი ვერ იპოვე? მოგვწერე')}
+        </button>
+      )}
+    </div>
+  );
 
-        {canEdit && selectedText && (
-          <div className={s.contextBar}>
+  const kidsList = (
+    <div className={s.kidsGrid}>
+      {kidsOptions.map((sz) => (
+        <button
+          key={sz}
+          type="button"
+          aria-pressed={selectedSize === sz}
+          className={`${s.sizeBtn} ${s.sizeBtnSm} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
+          onClick={() => {
+            setSize(sz);
+            setKidsOpen(false);
+          }}
+        >
+          {sz}
+        </button>
+      ))}
+    </div>
+  );
+
+  const sizePicker = orderProduct && sizeOptions.length > 0 && (
+    <div className={s.block}>
+      <div className={`${s.blockHead} ${s.blockHeadRow}`}>
+        <span><b>{t(GEO.size)}</b> <span>{selectedSize}</span></span>
+        {!isMobile && kidsOptions.length > 0 && (
+          <div className={s.kidsWrap}>
             <button
               type="button"
-              className={s.ctxPill}
-              title={t('შრიფტის შეცვლა')}
-              onClick={cycleFont}
+              aria-expanded={kidsOpen}
+              className={`${s.kidsToggle} ${isKidsSize ? s.kidsToggleOn : ''}`}
+              onClick={() => setKidsOpen((v) => !v)}
             >
-              {fontLabel(selectedText.fontFamily ?? 'Arial')}
-              <Icon d="m6 9 6 6 6-6" size={12} width={2.4} />
+              {t('ბავშვის ზომები')}
+              {kidsOpen ? MORE_ICONS.chevronUp : MORE_ICONS.chevronDown}
             </button>
-            <span className={s.ctxSep} />
-            <button
-              type="button"
-              className={s.ctxBtn}
-              aria-label={t('შემცირება')}
-              onClick={() =>
-                updateText(selectedText.id, {
-                  fontSize: clampFont((selectedText.fontSize ?? 28) - 2),
-                })
-              }
-            >
-              −
-            </button>
-            <span className={s.ctxValue}>{Math.round(selectedText.fontSize ?? 28)}</span>
-            <button
-              type="button"
-              className={s.ctxBtn}
-              aria-label={t('გაზრდა')}
-              onClick={() =>
-                updateText(selectedText.id, {
-                  fontSize: clampFont((selectedText.fontSize ?? 28) + 2),
-                })
-              }
-            >
-              +
-            </button>
-            <span className={s.ctxSep} />
-            <button
-              type="button"
-              className={s.ctxDot}
-              title={t('ტექსტის ფერი')}
-              aria-label={t('ტექსტის ფერი')}
-              style={{ background: selectedText.fill ?? '#000' }}
-              onClick={() => setTool('text')}
-            />
-            <button
-              type="button"
-              className={`${s.ctxBtn} ${selectedText.fontWeight === 'bold' ? s.ctxBtnOn : ''}`}
-              aria-pressed={selectedText.fontWeight === 'bold'}
-              aria-label="Bold"
-              style={{ fontWeight: 800 }}
-              onClick={() =>
-                updateText(selectedText.id, {
-                  fontWeight: selectedText.fontWeight === 'bold' ? 'normal' : 'bold',
-                })
-              }
-            >
-              B
-            </button>
-            <button
-              type="button"
-              className={`${s.ctxBtn} ${selectedText.fontStyle === 'italic' ? s.ctxBtnOn : ''}`}
-              aria-pressed={selectedText.fontStyle === 'italic'}
-              aria-label="Italic"
-              style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}
-              onClick={() =>
-                updateText(selectedText.id, {
-                  fontStyle: selectedText.fontStyle === 'italic' ? 'normal' : 'italic',
-                })
-              }
-            >
-              I
-            </button>
-            <span className={s.ctxSep} />
-            <button
-              type="button"
-              className={s.ctxPillPlain}
-              title={t('90°-ით მობრუნება')}
-              onClick={() => updateText(selectedText.id, { rotation: nextRightAngle(selectedText.rotation) })}
-            >
-              {ICONS.rotate}
-              {selectedText.rotation ?? 0}°
-            </button>
-            <button
-              type="button"
-              className={`${s.ctxBtn} ${s.ctxDanger}`}
-              title={t('წაშლა')}
-              aria-label={t('წაშლა')}
-              onClick={deleteSelectedObject}
-            >
-              {ICONS.trash}
-            </button>
+            {kidsOpen && <div className={s.kidsPop}>{kidsList}</div>}
           </div>
         )}
+      </div>
+      {sizeOptions.length > 1 && (
+        <div className={s.sizeGrid}>
+          {sizeOptions.map((sz) => (
+            <button
+              key={sz}
+              type="button"
+              aria-pressed={selectedSize === sz}
+              className={`${s.sizeBtn} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
+              onClick={() => setSize(sz)}
+            >
+              {sz}
+            </button>
+          ))}
+        </div>
+      )}
+      {isMobile && kidsOptions.length > 0 && (
+        <div className={`${s.kidsAccordion} ${isKidsSize ? s.kidsToggleOn : ''}`}>
+          <button type="button" aria-expanded={kidsOpen} onClick={() => setKidsOpen((v) => !v)}>
+            {t('ბავშვის ზომები')}
+            {kidsOpen ? MORE_ICONS.chevronUp : MORE_ICONS.chevronDown}
+          </button>
+          {kidsOpen && kidsList}
+        </div>
+      )}
+    </div>
+  );
 
-        {canEdit && selectedImage && (
-          <div className={s.contextBar}>
-            <button
-              type="button"
-              className={s.ctxPill}
-              onClick={() => replaceInputRef.current?.click()}
-            >
-              {t('ჩანაცვლება')}
-            </button>
-            <input
-              ref={replaceInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              hidden
-              onChange={replaceSelectedImage}
-            />
-            <span className={s.ctxSep} />
-            <button
-              type="button"
-              className={s.ctxBtn}
-              aria-label={t('შემცირება')}
-              onClick={() =>
-                updateImage(selectedImage.id, {
-                  scale: clampScale((selectedImage.scale ?? 1) - 0.1),
-                })
-              }
-            >
-              −
-            </button>
-            <span className={s.ctxValue}>
-              {Math.round((selectedImage.scale ?? 1) * 100)}%
+  const qtyStepper = stepper(
+    quantity,
+    () => setQuantity((q) => Math.max(1, q - 1)),
+    () => setQuantity((q) => q + 1),
+    t(GEO.qty)
+  );
+
+  const toolSwitch = (
+    <div className={isMobile ? s.segmented : s.toolToggles}>
+      {[
+        ['text', t('ტექსტი'), ICONS.text],
+        ['image', t('სურათი'), ICONS.image],
+      ].map(([id, label, icon]) => {
+        const on = tool === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={on}
+            className={on ? s.toolOn : ''}
+            onClick={() => setTool(on && !isMobile ? 'none' : id)}
+          >
+            {icon}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const textTool = (
+    <div className={s.toolBox}>
+      <div className={s.toolHead}>
+        <b>{editingText ? t('ტექსტის რედაქტირება') : t('ახალი ტექსტი')}</b>
+        {editingText && (
+          <button
+            type="button"
+            className={s.linkCoral}
+            onClick={() => {
+              finishText();
+              setSelectedId(null);
+            }}
+          >
+            {MORE_ICONS.plus}
+            {t('ახალი ტექსტი')}
+          </button>
+        )}
+      </div>
+      <textarea
+        className={s.textInput}
+        rows={2}
+        placeholder={t('ჩაწერე ტექსტი…')}
+        value={textValue}
+        onChange={(e) => editText(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter finishes this text (Shift+Enter: a new line).
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            finishText();
+          }
+        }}
+        onBlur={finishText}
+      />
+      <div className={s.field}>
+        <span className={s.fieldLabel}>{t('შრიფტი')}</span>
+        <div className={s.fontGrid}>
+          {WEB_FONTS.map((f) => {
+            const active = (selectedText?.fontFamily ?? fontFamily) === f.family;
+            return (
+              <button
+                key={f.family}
+                type="button"
+                aria-pressed={active}
+                title={f.label}
+                className={`${s.fontCard} ${active ? s.fontCardActive : ''}`}
+                style={{ fontFamily: `'${f.family}'` }}
+                onClick={() => pickFont(f.family)}
+              >
+                ქართ Aa
+              </button>
+            );
+          })}
+        </div>
+        <select
+          className={s.select}
+          aria-label={t('სხვა შრიფტები')}
+          value={FONT_FAMILIES.includes(selectedText?.fontFamily ?? fontFamily) ? selectedText?.fontFamily ?? fontFamily : ''}
+          onChange={(e) => e.target.value && pickFont(e.target.value)}
+        >
+          <option value="">{t('სხვა შრიფტები…')}</option>
+          {FONT_FAMILIES.map((family) => (
+            <option key={family} value={family}>{family}</option>
+          ))}
+        </select>
+      </div>
+      <div className={s.controlsRow}>
+        <div className={s.field}>
+          <span className={s.fieldLabel}>{t('ზომა')}</span>
+          {stepper(fontSizeNow, () => changeFontSize(-2), () => changeFontSize(2), t('ზომა'))}
+        </div>
+        {selectedText && (
+          <>
+            <div className={s.field}>
+              <span className={s.fieldLabel}>{t('ინტერვალი')}</span>
+              {stepper(
+                selectedText.letterSpacing ?? 0,
+                () => updateText(selectedText.id, { letterSpacing: Math.max(0, (selectedText.letterSpacing ?? 0) - 1) }),
+                () => updateText(selectedText.id, { letterSpacing: Math.min(20, (selectedText.letterSpacing ?? 0) + 1) }),
+                t('ინტერვალი')
+              )}
+            </div>
+            <div className={s.field}>
+              <span className={s.fieldLabel}>{t('როტაცია')}</span>
+              <button
+                type="button"
+                className={s.rotateBtn}
+                title={t('90°-ით მობრუნება')}
+                onClick={() => updateText(selectedText.id, { rotation: nextRightAngle(selectedText.rotation) })}
+              >
+                {ICONS.rotate}
+                {selectedText.rotation ?? 0}°
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      <div className={s.field}>
+        <span className={s.fieldLabel}>{t('ფერი')}</span>
+        <div className={s.textColors}>
+          {TEXT_COLORS.map((c) => {
+            const active = (selectedText?.fill ?? textColor) === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-label={c}
+                aria-pressed={active}
+                className={`${s.swatch} ${s.swatchSm} ${active ? s.swatchActive : ''}`}
+                style={{ background: c }}
+                onClick={() => {
+                  setTextColor(c);
+                  if (selectedText) updateText(selectedText.id, { fill: c });
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      {selectedText && (
+        <div className={s.inlineActions}>
+          <button
+            type="button"
+            className={`${s.miniBtn} ${selectedText.fontWeight === 'bold' ? s.miniBtnOn : ''}`}
+            aria-pressed={selectedText.fontWeight === 'bold'}
+            style={{ fontWeight: 800 }}
+            onClick={() => updateText(selectedText.id, { fontWeight: selectedText.fontWeight === 'bold' ? 'normal' : 'bold' })}
+          >
+            B
+          </button>
+          <button
+            type="button"
+            className={`${s.miniBtn} ${selectedText.fontStyle === 'italic' ? s.miniBtnOn : ''}`}
+            aria-pressed={selectedText.fontStyle === 'italic'}
+            style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}
+            onClick={() => updateText(selectedText.id, { fontStyle: selectedText.fontStyle === 'italic' ? 'normal' : 'italic' })}
+          >
+            I
+          </button>
+          <button
+            type="button"
+            className={s.linkMuted}
+            onClick={() =>
+              updateText(selectedText.id, {
+                fontFamily: DEFAULT_FONT,
+                fontWeight: 'normal',
+                fontStyle: 'normal',
+                fontSize: 28,
+                lineHeight: 1,
+                letterSpacing: 0,
+                textScaleX: 1,
+                textScaleY: 1,
+                rotation: 0,
+                fill: '#1a1a1a',
+              })
+            }
+          >
+            {t('პარამეტრების დარესეტება')}
+          </button>
+          <button type="button" className={`${s.miniBtn} ${s.miniDanger}`} aria-label={t('წაშლა')} title={t('წაშლა')} onClick={deleteSelectedObject}>
+            {ICONS.trash}
+          </button>
+        </div>
+      )}
+      {!editingText && (
+        <button type="button" className={s.addBtn} onClick={() => handleAddText()}>
+          {MORE_ICONS.plus}
+          {t('ტექსტის დამატება')} · {sideLabel}
+        </button>
+      )}
+    </div>
+  );
+
+  const imageTool = (
+    <div className={s.toolBox}>
+      <button
+        type="button"
+        className={`${s.dropzone} ${dropActive ? s.dropzoneActive : ''}`}
+        onClick={() => uploadInputRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDropActive(true);
+        }}
+        onDragLeave={() => setDropActive(false)}
+        onDrop={handleDrop}
+      >
+        <span className={s.dropIcon}>{ICONS.upload}</span>
+        <b>{t('ატვირთე სურათი')}</b>
+        <span>PNG, JPG, WEBP, GIF</span>
+      </button>
+
+      {user ? (
+        <div className={s.library}>
+          <div className={s.toolHead}>
+            <b>{t('შენი სურათები')}</b>
+            <span className={s.muted}>
+              {t('დააჭირე, რომ დაამატო')} · {sideLabel}
             </span>
+          </div>
+          {myMedia === null ? (
+            <div className={s.hint}>{t('იტვირთება…')}</div>
+          ) : myMedia.length === 0 ? (
+            <div className={s.hint}>{t('ატვირთული სურათები აქ შეინახება — სხვა დიზაინშიც ერთი დაჭერით გამოიყენებ.')}</div>
+          ) : (
+            <div className={s.libraryGrid}>
+              {myMedia.slice(0, 30).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={s.libraryItem}
+                  onClick={() => addLibraryImage(m)}
+                  title={`${t('დამატება:')} ${m.name}`}
+                >
+                  <img src={`${API_URL}${m.url}`} alt={m.name} loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
+          <Link to="/account?tab=media" className={s.linkMuted}>{t('მართვა')}</Link>
+        </div>
+      ) : (
+        <div className={s.hint}>
+          <Link to="/login" state={{ from: location }} className={s.linkCoral}>{t('შედი ანგარიშზე')}</Link> — {t('ატვირთული სურათები შეინახება და სხვა დიზაინშიც გამოიყენებ.')}
+        </div>
+      )}
+
+      {selectedImage && (
+        <div className={s.editBox}>
+          <div className={s.toolHead}>
+            <b>{t('ზომა')}</b>
+            <b>{Math.round((selectedImage.scale ?? 1) * 100)}%</b>
+          </div>
+          <input
+            type="range"
+            min="10"
+            max="300"
+            value={Math.round((selectedImage.scale ?? 1) * 100)}
+            onChange={(e) => updateImage(selectedImage.id, { scale: clampScale(+e.target.value / 100) }, false)}
+            onPointerUp={commitHistory}
+            onKeyUp={commitHistory}
+          />
+          <div className={s.toolHead}>
+            <b>{t('როტაცია')}</b>
             <button
               type="button"
-              className={s.ctxBtn}
-              aria-label={t('გაზრდა')}
-              onClick={() =>
-                updateImage(selectedImage.id, {
-                  scale: clampScale((selectedImage.scale ?? 1) + 0.1),
-                })
-              }
-            >
-              +
-            </button>
-            <span className={s.ctxSep} />
-            <button
-              type="button"
-              className={s.ctxPillPlain}
+              className={s.rotateBtn}
               title={t('90°-ით მობრუნება')}
               onClick={() => updateImage(selectedImage.id, { rotation: nextRightAngle(selectedImage.rotation) })}
             >
               {ICONS.rotate}
               {selectedImage.rotation ?? 0}°
             </button>
-            <button
-              type="button"
-              className={`${s.ctxBtn} ${s.ctxDanger}`}
-              title={t('წაშლა')}
-              aria-label={t('წაშლა')}
-              onClick={deleteSelectedObject}
-            >
+          </div>
+          <div className={s.field}>
+            <span className={s.fieldLabel}>{t('პოზიცია')}</span>
+            <div className={s.alignRow}>
+              {[
+                ['l', t('მარცხნივ')],
+                ['c', t('ცენტრში')],
+                ['r', t('მარჯვნივ')],
+              ].map(([id, label]) => (
+                <button key={id} type="button" className={s.alignBtn} onClick={() => alignSelectedImage(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={s.inlineActions}>
+            <button type="button" className={s.linkMuted} onClick={() => replaceInputRef.current?.click()}>
+              {t('ჩანაცვლება')}
+            </button>
+            <button type="button" className={`${s.miniBtn} ${s.miniDanger}`} aria-label={t('წაშლა')} title={t('წაშლა')} onClick={deleteSelectedObject}>
               {ICONS.trash}
             </button>
           </div>
-        )}
+        </div>
+      )}
+    </div>
+  );
 
-        <div className={is3D ? s.viewer3D : s.viewerFlat}>
-          <div
-            className={`${is3D ? s.viewBox3D : s.viewBoxFlat} ${flipCls}`}
-          >
+  const layersBox = (
+    <div className={s.layers}>
+      <div className={s.layersHead}>
+        {ICONS.layers}
+        <b>{t('ლეიერები')}</b>
+        <span className={s.countBadge}>{layerList.length}</span>
+        <span className={s.grow} />
+        {hasBackView && (
+          <div className={s.sideToggle}>
+            {[
+              ['front', t(GEO.front)],
+              ['back', t(GEO.back)],
+            ].map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={editSide === v}
+                className={editSide === v ? s.sideOn : ''}
+                onClick={() => showView(v)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {layerList.length === 0 ? (
+        <div className={s.layersEmpty}>
+          {t('{side} მხარე ცარიელია — დაამატე ტექსტი ან სურათი.', { side: sideLabel })}
+        </div>
+      ) : (
+        layerList.map(({ kind, node }, index) => {
+          const isText = kind === 'text';
+          const hidden = node.visible === false;
+          const active = selectedId === node.id;
+          const fallbackName = isText ? node.text || t('ტექსტი') : node.name || t('სურათი');
+          return (
             <div
-              ref={viewerRef}
-              className={is3D ? s.canvas3D : s.canvasFlat}
+              key={`${kind}-${node.id}`}
+              className={`${s.layerRow} ${active ? s.layerRowActive : ''} ${hidden ? s.layerRowHidden : ''}`}
+              onClick={() => !hidden && selectObject(node.id, kind)}
             >
+              <span className={s.layerThumb}>
+                {isText ? ICONS.text : <img src={node.src} alt="" />}
+              </span>
+              <span className={s.layerText}>
+                <input
+                  className={s.layerName}
+                  value={node.layerName ?? fallbackName}
+                  aria-label={t('ლეიერის სახელი')}
+                  onChange={(e) => renameLayer(kind, node.id, e.target.value)}
+                />
+                <span className={s.layerMeta}>
+                  {isText
+                    ? `${t('ტექსტი')} · ${fontLabel(node.fontFamily ?? 'Arial')}`
+                    : `${t('სურათი')} · ${Math.round((node.scale ?? 1) * 100)}%`}
+                </span>
+              </span>
+              <button
+                type="button"
+                className={s.layerBtn}
+                title={hidden ? t('გამოჩენა') : t('დამალვა')}
+                aria-label={hidden ? t('ობიექტის გამოჩენა') : t('ობიექტის დამალვა')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleLayerVisibility(kind, node.id);
+                }}
+              >
+                {hidden ? ICONS.eyeOff : ICONS.eye}
+              </button>
+              <button
+                type="button"
+                className={s.layerBtn}
+                title={t('ზემოთ')}
+                aria-label={t('ზემოთ გადატანა')}
+                disabled={index === 0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  moveLayer(node.id, 1);
+                }}
+              >
+                {ICONS.up}
+              </button>
+              <button
+                type="button"
+                className={s.layerBtn}
+                title={t('ქვემოთ')}
+                aria-label={t('ქვემოთ გადატანა')}
+                disabled={index === layerList.length - 1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  moveLayer(node.id, -1);
+                }}
+              >
+                {ICONS.down}
+              </button>
+              <button
+                type="button"
+                className={`${s.layerBtn} ${s.layerDanger}`}
+                title={t('წაშლა')}
+                aria-label={t('ობიექტის წაშლა')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteLayer(kind, node.id);
+                }}
+              >
+                {ICONS.trash}
+              </button>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+
+  // File pickers for uploads and "replace", mounted once for both layouts.
+  const fileInputs = (
+    <>
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={handlePhotoUpload}
+      />
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={replaceSelectedImage}
+      />
+    </>
+  );
+
+  const notForSale = (
+    <>
+      {outOfStock && <div className={s.notForSale}>{t('ეს პროდუქტი დროებით მარაგში არ არის')}</div>}
+      {!orderProduct && <div className={s.notForSale}>{t('ეს პროდუქტი ჯერ არ იყიდება')}</div>}
+    </>
+  );
+
+  const saveButton = (
+    <button
+      type="button"
+      className={s.saveBtn}
+      onClick={openSave}
+      title={savedDesign?.tab === activeTab ? `„${savedDesign.name}“` : t('შეინახე ანგარიშზე შაბლონად')}
+    >
+      {MORE_ICONS.bookmark}
+      {savedDesign?.tab === activeTab ? t('ცვლილებების შენახვა') : t('დიზაინის შენახვა')}
+    </button>
+  );
+
+  // The garment preview: 3D model or flat photo, with the editor on top.
+  const stageView = (
+    <div ref={stageBoxRef} className={isMobile ? s.mStage : s.gallery}>
+      <div className={s.undoBar}>
+        <button
+          type="button"
+          title={t('დაბრუნება (Ctrl+Z)')}
+          aria-label={t('დაბრუნება')}
+          disabled={!canUndo}
+          onClick={undo}
+        >
+          {ICONS.undo}
+        </button>
+        <button
+          type="button"
+          title={t('გამეორება (Ctrl+Y)')}
+          aria-label={t('გამეორება')}
+          disabled={!canRedo}
+          onClick={redo}
+        >
+          {ICONS.redo}
+        </button>
+      </div>
+
+      {!isMobile && orderProduct && (
+        <button
+          type="button"
+          className={`${s.favBtn} ${isFav ? s.favOn : ''}`}
+          aria-pressed={isFav}
+          aria-label={t('რჩეულები')}
+          title={t('რჩეულები')}
+          onClick={() => toggleFav(orderProduct.id)}
+        >
+          {MORE_ICONS.heart}
+        </button>
+      )}
+
+      {isMobile && (
+        <div className={s.mViews}>
+          {viewOptions.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={activeView === v}
+              className={activeView === v ? s.mViewOn : ''}
+              onClick={() => showView(v)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={is3D ? s.viewer3D : s.viewerFlat}>
+        <div style={is3D ? undefined : { transform: `scale(${flatScale})`, flex: 'none' }}>
+          <div className={`${is3D ? s.viewBox3D : s.viewBoxFlat} ${flipCls}`}>
+            <div ref={viewerRef} className={is3D ? s.canvas3D : s.canvasFlat}>
               {is3D ? (
                 <ShirtViewer3D
                   color={shirtHex}
@@ -3466,9 +3531,7 @@ export default function DesignPage() {
                   interactive={is3DMode}
                   onPrintAreaChange={handlePrintArea}
                   productType={modelType}
-                  backDesignCanvas={
-                    supportsBackPrint ? backDesignCanvas : null
-                  }
+                  backDesignCanvas={supportsBackPrint ? backDesignCanvas : null}
                   backDesignRev={backDesignRev}
                   printSide={editSide}
                   onUnavailable={() => setGlFailed(true)}
@@ -3498,17 +3561,12 @@ export default function DesignPage() {
                       padding: 0,
                       transformOrigin: 'top left',
                       transform: printRect
-                        ? `scale(${printRect.width / CANVAS_WIDTH}, ${
-                            printRect.height / CANVAS_HEIGHT
-                          })`
+                        ? `scale(${printRect.width / CANVAS_WIDTH}, ${printRect.height / CANVAS_HEIGHT})`
                         : 'translateX(-50%)',
                       opacity: printRect && printRect.visible ? 1 : 0,
                       // A hidden overlay (print side facing away) must not
                       // swallow clicks meant for the viewer or the buttons.
-                      pointerEvents:
-                        !is3DMode && printRect && printRect.visible
-                          ? 'auto'
-                          : 'none',
+                      pointerEvents: !is3DMode && printRect && printRect.visible ? 'auto' : 'none',
                       transition: 'opacity 0.2s ease',
                     }
                   : {
@@ -3529,14 +3587,10 @@ export default function DesignPage() {
                 width={CANVAS_WIDTH}
                 height={CANVAS_HEIGHT}
                 onMouseDown={(e) => {
-                  if (e.target === e.target.getStage()) {
-                    setSelectedId(null);
-                  }
+                  if (e.target === e.target.getStage()) setSelectedId(null);
                 }}
                 onTap={(e) => {
-                  if (e.target === e.target.getStage()) {
-                    setSelectedId(null);
-                  }
+                  if (e.target === e.target.getStage()) setSelectedId(null);
                 }}
               >
                 <Layer>
@@ -3553,14 +3607,8 @@ export default function DesignPage() {
                           onSelect={() => selectObject(node.id, 'image')}
                           onChange={(newProps, opts) => {
                             setImages((prev) => {
-                              const next = prev.map((i) =>
-                                i.id === node.id ? { ...i, ...newProps } : i
-                              );
-
-                              if (!opts?.silent) {
-                                saveHistory(next, textObjects);
-                              }
-
+                              const next = prev.map((i) => (i.id === node.id ? { ...i, ...newProps } : i));
+                              if (!opts?.silent) saveHistory(next, textObjects);
                               return next;
                             });
                           }}
@@ -3575,16 +3623,8 @@ export default function DesignPage() {
                           onSelect={() => selectObject(node.id, 'text')}
                           onChange={(newProps, opts) => {
                             setTextObjects((prev) => {
-                              const next = prev.map((item) =>
-                                item.id === node.id
-                                  ? { ...item, ...newProps }
-                                  : item
-                              );
-
-                              if (!opts?.silent) {
-                                saveHistory(images, next);
-                              }
-
+                              const next = prev.map((item) => (item.id === node.id ? { ...item, ...newProps } : item));
+                              if (!opts?.silent) saveHistory(images, next);
                               return next;
                             });
                           }}
@@ -3596,308 +3636,402 @@ export default function DesignPage() {
             </div>
           </div>
         </div>
+      </div>
 
-        {backIsEmpty && !is3DMode && (
-          <div className={s.emptyBack}>
-            {t('უკანა მხარე ცარიელია')}
-            <button type="button" onClick={handleAddText}>
-              {t('+ ტექსტი')}
+      {is3DMode && (
+        <div className={s.orbitHint}>
+          {ICONS.rotate}
+          {t('გადაათრიეთ მოსაბრუნებლად')}
+        </div>
+      )}
+
+      {!isMobile && backIsEmpty && !is3DMode && (
+        <div className={s.emptyBack}>
+          {t('უკანა მხარე ცარიელია')}
+          <button
+            type="button"
+            onClick={() => {
+              setDesignOpen(true);
+              handleAddText();
+            }}
+          >
+            {t('+ ტექსტი')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDesignOpen(true);
+              setTool('image');
+              uploadInputRef.current?.click();
+            }}
+          >
+            {t('+ სურათი')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  const saveDialogView = saveDialog && (
+    <div
+      className={s.modalBack}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !saving) setSaveDialog(null);
+      }}
+    >
+      <form
+        className={s.modal}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submitSave(false);
+        }}
+      >
+        <div className={s.modalTitle}>{t('დიზაინის შენახვა')}</div>
+        <div className={s.modalSub}>{t('შეინახება შენს ანგარიშზე — შემდეგ გახსნი, შეცვლი ან შაბლონად გამოიყენებ.')}</div>
+        <input
+          className={s.modalInput}
+          value={saveDialog.name}
+          onChange={(e) => setSaveDialog((d) => ({ ...d, name: e.target.value }))}
+          onKeyDown={(e) => e.key === 'Escape' && !saving && setSaveDialog(null)}
+          maxLength={80}
+          placeholder={t('დიზაინის სახელი')}
+          autoFocus
+        />
+        {saveError && <div className={s.modalError}>{saveError}</div>}
+        <div className={s.modalActions}>
+          <button type="button" className={s.modalGhost} onClick={() => setSaveDialog(null)} disabled={saving}>
+            {t('გაუქმება')}
+          </button>
+          {saveDialog.update && (
+            <button type="button" className={s.modalGhost} onClick={() => submitSave(true)} disabled={saving}>
+              {t('ახლად შენახვა')}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTool('image');
-                uploadInputRef.current?.click();
-              }}
-            >
-              {t('+ სურათი')}
-            </button>
-          </div>
-        )}
+          )}
+          <button type="submit" className={s.modalPrimary} disabled={saving}>
+            {saving ? t('ინახება…') : saveDialog.update ? t('განახლება') : t('შენახვა')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
 
-        {is3DMode && (
-          <div className={s.orbitHint}>
-            {ICONS.rotate}
-            {t('გადაათრიეთ მოსაბრუნებლად')}
-          </div>
-        )}
+  /* ── Phones: four steps under a pinned preview ─────────── */
 
-        <div className={s.viewDock}>
-          {is3D ? (
+  if (isMobile) {
+    const goStep = (n) => {
+      if (n < 1 || n > STEPS.length) return;
+      if (n === 3 && !toolOpen) setTool('text');
+      setStep(n);
+    };
+    return (
+      <div className={s.mPage}>
+        <div className={s.mSteps}>
+          <div className={s.mBars}>
+            {STEPS.map((label, i) => {
+              const n = i + 1;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={t(label)}
+                  className={n < step ? s.mBarDone : n === step ? s.mBarNow : ''}
+                  onClick={() => n < step && goStep(n)}
+                />
+              );
+            })}
+          </div>
+          <div className={s.mStepText}>
+            <b>{step} {t(STEPS[step - 1])}</b>
+            <span>{step < STEPS.length ? `${t('შემდეგი:')} ${t(STEPS[step])}` : t('ბოლო ნაბიჯი')}</span>
+          </div>
+        </div>
+
+        {stageView}
+
+        <div className={s.mPanel}>
+          {step === 1 && productPicker}
+          {step === 1 && modelPicker}
+
+          {step === 2 && (
             <>
-              <button
-                type="button"
-                className={`${s.dockBtn} ${view3d === 'front' ? s.dockBtnActive : ''}`}
-                aria-pressed={view3d === 'front'}
-                onClick={showFront}
-              >
-                {ICONS.front}
-                {t(GEO.front)}
-              </button>
-              <button
-                type="button"
-                className={`${s.dockBtn} ${view3d === 'back' ? s.dockBtnActive : ''}`}
-                aria-pressed={view3d === 'back'}
-                onClick={showBack}
-              >
-                {ICONS.back}
-                {t(GEO.back)}
-              </button>
-              <span className={s.dockSep} />
-              <button
-                type="button"
-                className={`${s.dockBtn} ${is3DMode ? s.dockBtnActive : ''}`}
-                aria-pressed={is3DMode}
-                title={t('3D რეჟიმში მოდელი თავისუფლად ბრუნავს')}
-                onClick={toggle3DMode}
-              >
-                {ICONS.cube}
-                3D
-              </button>
+              {colorPicker}
+              {sizePicker}
+              <div className={s.qtyRow}>
+                <b>{t(GEO.qty)}</b>
+                {qtyStepper}
+              </div>
             </>
-          ) : (
+          )}
+
+          {step === 3 && (
             <>
+              {toolSwitch}
+              {tool === 'image' ? imageTool : textTool}
+              {layersBox}
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <div className={s.review}>
+                <div className={s.reviewHead}>
+                  <span className={s.reviewIcon}>{productIcon(activeCat, 28)}</span>
+                  <span>
+                    <b className={s.serif}>{t(activeCat.label)}</b>
+                    <span className={s.muted}>{t('შენი დიზაინით')}</span>
+                  </span>
+                </div>
+                <div className={s.reviewRow}>
+                  <span>{t('ფერი')}</span>
+                  <b>
+                    {t(shirtColorInfo.name)}
+                    <span className={s.dot} style={{ background: shirtColorInfo.hex }} />
+                  </b>
+                </div>
+                {orderProduct && (
+                  <div className={s.reviewRow}>
+                    <span>{t(GEO.size)}</span>
+                    <b>{sizeText}</b>
+                  </div>
+                )}
+                <div className={s.reviewRow}>
+                  <span>{t('დიზაინი')}</span>
+                  <b>{designLabel}</b>
+                </div>
+                <div className={s.reviewRow}>
+                  <span>{t(GEO.qty)}</span>
+                  {qtyStepper}
+                </div>
+              </div>
+              <div className={s.reviewTotal}>
+                <span>{t('სულ')}</span>
+                <b>{totalText}</b>
+              </div>
               <button
                 type="button"
-                className={`${s.dockBtn} ${side === 'front' ? s.dockBtnActive : ''}`}
-                aria-pressed={side === 'front'}
-                onClick={() => goToSide('front')}
+                className={s.outlineBtn}
+                onClick={handleAddToCart}
+                disabled={cartAdded || !canOrder}
               >
-                {ICONS.front}
-                {t(GEO.front)}
+                {ICONS.cart}
+                {cartAdded ? t('✓ დამატებულია') : t('კალათაში დამატება')}
               </button>
-              <button
-                type="button"
-                className={`${s.dockBtn} ${side === 'back' ? s.dockBtnActive : ''}`}
-                aria-pressed={side === 'back'}
-                disabled={!activeCat.hasBack}
-                onClick={() => goToSide('back')}
-              >
-                {ICONS.back}
-                {t(GEO.back)}
-              </button>
+              {saveButton}
+              {notForSale}
             </>
           )}
         </div>
-      </main>
 
-      {/* ORDER PANEL */}
-
-      <aside className={s.orderPanel}>
-        <div className={s.orderBody}>
-          <div className={s.orderHead}>
-            <div>
-              <div className={s.orderName}>
-                {t(activeCat.label)}
-              </div>
-              <div className={s.orderMeta}>
-                {t('შენი დიზაინით')}
-              </div>
-            </div>
+        <div className={s.mFoot}>
+          <div className={s.mFootSum}>
+            <span>
+              {t(activeCat.label)} · {t(shirtColorInfo.name)}
+              {orderProduct && sizeText ? ` · ${sizeText}` : ''}
+            </span>
+            <b>{t('სულ')} {totalText}</b>
           </div>
+          <div className={s.mFootBtns}>
+            <button
+              type="button"
+              className={s.backBtn}
+              disabled={step === 1}
+              onClick={() => goStep(step - 1)}
+            >
+              {MORE_ICONS.arrowLeft}
+              {t('უკან')}
+            </button>
+            {step < STEPS.length ? (
+              <button type="button" className={s.nextBtn} onClick={() => goStep(step + 1)}>
+                {t('შემდეგი')}
+                {MORE_ICONS.arrowRight}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`${s.nextBtn} ${s.nextOrder}`}
+                onClick={handleAddToCart}
+                disabled={!canOrder}
+              >
+                {t(GEO.order)}
+                {MORE_ICONS.check}
+              </button>
+            )}
+          </div>
+        </div>
 
-          <div className={s.summary}>
-            <div className={s.summaryRow}>
-              <span>{t('ფერი')}</span>
-              <b>
-                {t(shirtColorInfo.name)}
-                <span
-                  className={s.summaryDot}
-                  style={{ background: shirtColorInfo.hex }}
-                />
-              </b>
-            </div>
-            {orderProduct && (
-              <div className={s.summaryRow}>
-                <span>{t(GEO.size)}</span>
-                <b>{oneSize ? t('ერთი ზომა') : selectedSize}</b>
+        {fileInputs}
+        {saveDialogView}
+      </div>
+    );
+  }
+
+  /* ── Wider screens: a product page ─────────────────────── */
+
+  return (
+    <div className={s.page}>
+      <div className={s.wrap}>
+        <nav className={s.crumbs} aria-label={t('ნავიგაცია')}>
+          <Link to="/">{t('მთავარი')}</Link>
+          <span>/</span>
+          <span>{t('კონსტრუქტორი')}</span>
+          <span>/</span>
+          <b>{t(activeCat.label)}</b>
+        </nav>
+
+        <div className={s.columns}>
+          <div className={s.left}>
+            {stageView}
+
+            {canEdit && selectedText && (
+              <div className={s.contextBar}>
+                <button type="button" className={s.ctxPill} title={t('შრიფტის შეცვლა')} onClick={cycleFont}>
+                  {fontLabel(selectedText.fontFamily ?? 'Arial')}
+                  <Icon d="m6 9 6 6 6-6" size={12} width={2.4} />
+                </button>
+                <span className={s.ctxSep} />
+                <button type="button" className={s.ctxBtn} aria-label={t('შემცირება')} onClick={() => changeFontSize(-2)}>−</button>
+                <span className={s.ctxValue}>{fontSizeNow}</span>
+                <button type="button" className={s.ctxBtn} aria-label={t('გაზრდა')} onClick={() => changeFontSize(2)}>+</button>
+                <span className={s.ctxSep} />
+                <button
+                  type="button"
+                  className={s.ctxPill}
+                  title={t('90°-ით მობრუნება')}
+                  onClick={() => updateText(selectedText.id, { rotation: nextRightAngle(selectedText.rotation) })}
+                >
+                  {ICONS.rotate}
+                  {selectedText.rotation ?? 0}°
+                </button>
+                <button type="button" className={`${s.ctxBtn} ${s.ctxDanger}`} title={t('წაშლა')} aria-label={t('წაშლა')} onClick={deleteSelectedObject}>
+                  {ICONS.trash}
+                </button>
               </div>
             )}
-            <div className={s.summaryRow}>
-              <span>{t('დიზაინი')}</span>
-              <b>{designLabel}</b>
+
+            {canEdit && selectedImage && (
+              <div className={s.contextBar}>
+                <button type="button" className={s.ctxPill} onClick={() => replaceInputRef.current?.click()}>
+                  {t('ჩანაცვლება')}
+                </button>
+                <span className={s.ctxSep} />
+                <button
+                  type="button"
+                  className={s.ctxBtn}
+                  aria-label={t('შემცირება')}
+                  onClick={() => updateImage(selectedImage.id, { scale: clampScale((selectedImage.scale ?? 1) - 0.1) })}
+                >
+                  −
+                </button>
+                <span className={s.ctxValue}>{Math.round((selectedImage.scale ?? 1) * 100)}%</span>
+                <button
+                  type="button"
+                  className={s.ctxBtn}
+                  aria-label={t('გაზრდა')}
+                  onClick={() => updateImage(selectedImage.id, { scale: clampScale((selectedImage.scale ?? 1) + 0.1) })}
+                >
+                  +
+                </button>
+                <span className={s.ctxSep} />
+                <button
+                  type="button"
+                  className={s.ctxPill}
+                  title={t('90°-ით მობრუნება')}
+                  onClick={() => updateImage(selectedImage.id, { rotation: nextRightAngle(selectedImage.rotation) })}
+                >
+                  {ICONS.rotate}
+                  {selectedImage.rotation ?? 0}°
+                </button>
+                <button type="button" className={`${s.ctxBtn} ${s.ctxDanger}`} title={t('წაშლა')} aria-label={t('წაშლა')} onClick={deleteSelectedObject}>
+                  {ICONS.trash}
+                </button>
+              </div>
+            )}
+
+            <div className={s.thumbs}>
+              {viewOptions.map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={activeView === v}
+                  className={`${s.thumb} ${activeView === v ? s.thumbOn : ''}`}
+                  onClick={() => showView(v)}
+                >
+                  <span className={s.thumbIcon}>
+                    {v === '3d' ? ICONS.cube : productIcon(activeCat, 40)}
+                  </span>
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Sizes come from the product (set in admin); single-size products need no picker. */}
-          {orderProduct && sizeOptions.length > 1 && (
-            <div className={s.field}>
-              <div className={s.orderLabel}>{t(GEO.size)}</div>
-              <div className={s.sizeGrid}>
-                {sizeOptions.map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    aria-pressed={selectedSize === sz}
-                    className={`${s.sizeBtn} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
-                    onClick={() => setSize(sz)}
-                  >
-                    {sz}
-                  </button>
-                ))}
+          <div className={s.right}>
+            <div className={s.titleRow}>
+              <div>
+                <h1 className={s.title}>{t(activeCat.label)}</h1>
+                <div className={s.muted}>{t('შენი დიზაინით')}</div>
               </div>
-              {kidsOptions.length > 0 && (
-                <div className={s.kidsSizes}>
-                  <button
-                    type="button"
-                    aria-expanded={kidsOpen || isKidsSize}
-                    className={`${s.kidsToggle} ${isKidsSize ? s.sizeBtnActive : ''}`}
-                    onClick={() => setKidsOpen((v) => !v)}
-                  >
-                    {isKidsSize
-                      ? `${t('ბავშვის ზომა')}: ${selectedSize}`
-                      : t('ბავშვის ზომები')}
-                    <span className={`${s.kidsChevron} ${kidsOpen ? s.kidsChevronOpen : ''}`}>▾</span>
-                  </button>
-                  {kidsOpen && (
-                    <div className={s.kidsList}>
-                      {kidsOptions.map((sz) => (
-                        <button
-                          key={sz}
-                          type="button"
-                          aria-pressed={selectedSize === sz}
-                          className={`${s.kidsOption} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
-                          onClick={() => {
-                            setSize(sz);
-                            setKidsOpen(false);
-                          }}
-                        >
-                          {sz}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              <div className={s.price}>{unitPrice !== null ? formatPrice(unitPrice) : '—'}</div>
+            </div>
+
+            {productPicker}
+            {modelPicker}
+            {colorPicker}
+            {sizePicker}
+
+            <div className={s.designCard}>
+              <button
+                type="button"
+                className={s.designHead}
+                aria-expanded={designOpen}
+                onClick={() => setDesignOpen((v) => !v)}
+              >
+                <span className={s.designIcon}>{MORE_ICONS.brush}</span>
+                <span className={s.designHeadText}>
+                  <b>{t('დაამატე შენი დიზაინი')}</b>
+                  <span>{t('დიზაინი')} – {designLabel}</span>
+                </span>
+                {designOpen ? MORE_ICONS.chevronUp : MORE_ICONS.chevronDown}
+              </button>
+              {designOpen && (
+                <div className={s.designBody}>
+                  {toolSwitch}
+                  {tool === 'text' && textTool}
+                  {tool === 'image' && imageTool}
+                  {layersBox}
                 </div>
               )}
             </div>
-          )}
 
-          <div className={s.qtyRow}>
-            <span className={s.orderLabel}>{t(GEO.qty)}</span>
-            <div className={s.qtyControl}>
+            <div className={s.buyRow}>
+              {qtyStepper}
+              <button type="button" className={s.orderBtn} onClick={handleAddToCart} disabled={!canOrder}>
+                {t(GEO.order)} · {t('სულ')} {totalText}
+              </button>
               <button
                 type="button"
-                className={s.qtyBtn}
-                aria-label={t('შემცირება')}
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className={s.outlineBtn}
+                onClick={handleAddToCart}
+                disabled={cartAdded || !canOrder}
               >
-                −
-              </button>
-              <span className={s.qtyVal}>{quantity}</span>
-              <button
-                type="button"
-                className={s.qtyBtn}
-                aria-label={t('გაზრდა')}
-                onClick={() => setQuantity((q) => q + 1)}
-              >
-                +
+                {ICONS.cart}
+                {cartAdded ? t('✓ დამატებულია') : t('კალათაში დამატება')}
               </button>
             </div>
-          </div>
-
-          <div className={s.priceRows}>
-            <div>
-              <span>{t('ერთეულის ფასი')}</span>
-              <span>{unitPrice !== null ? formatPrice(unitPrice) : '—'}</span>
-            </div>
-            <div>
-              <span>{t(GEO.qty)}</span>
-              <span>× {quantity}</span>
+            {notForSale}
+            <div className={s.extras}>
+              {saveButton}
+              <span className={s.delivery}>
+                {MORE_ICONS.truck}
+                {t('შეკვეთა 3 დღეში მოგივა')}
+              </span>
             </div>
           </div>
         </div>
+      </div>
 
-        <div className={s.orderFoot}>
-          <div className={s.totalRow}>
-            <span>{t('სულ')}</span>
-            <b>
-              {unitPrice !== null
-                ? formatPrice(unitPrice * quantity)
-                : '—'}
-            </b>
-          </div>
-
-          <button
-            type="button"
-            className={s.orderBtn}
-            onClick={handleAddToCart}
-            disabled={!orderProduct || outOfStock}
-          >
-            {t(GEO.order)}
-          </button>
-
-          <button
-            type="button"
-            className={`${s.cartBtn} ${cartAdded ? s.cartBtnAdded : ''}`}
-            onClick={handleAddToCart}
-            disabled={cartAdded || !orderProduct || outOfStock}
-          >
-            {ICONS.cart}
-            {cartAdded ? t('✓ დამატებულია') : t('კალათაში დამატება')}
-          </button>
-
-          <button
-            type="button"
-            className={s.saveDesignBtn}
-            onClick={openSave}
-            title={savedDesign?.tab === activeTab ? `„${savedDesign.name}“` : t('შეინახე ანგარიშზე შაბლონად')}
-          >
-            <Icon d="M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7" size={17} width={1.8} />
-            {savedDesign?.tab === activeTab ? t('ცვლილებების შენახვა') : t('დიზაინის შენახვა')}
-          </button>
-
-          {outOfStock && (
-            <div className={s.notForSale}>{t('ეს პროდუქტი დროებით მარაგში არ არის')}</div>
-          )}
-          {!orderProduct && (
-            // products === null: the list hasn't arrived yet (backend waking up).
-            <div className={s.notForSale}>{t('ეს პროდუქტი ჯერ არ იყიდება')}</div>
-          )}
-        </div>
-      </aside>
-
-      {saveDialog && (
-        <div
-          className={s.modalBack}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !saving) setSaveDialog(null);
-          }}
-        >
-          <form
-            className={s.modal}
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitSave(false);
-            }}
-          >
-            <div className={s.modalTitle}>{t('დიზაინის შენახვა')}</div>
-            <div className={s.modalSub}>{t('შეინახება შენს ანგარიშზე — შემდეგ გახსნი, შეცვლი ან შაბლონად გამოიყენებ.')}</div>
-            <input
-              className={s.modalInput}
-              value={saveDialog.name}
-              onChange={(e) => setSaveDialog((d) => ({ ...d, name: e.target.value }))}
-              onKeyDown={(e) => e.key === 'Escape' && !saving && setSaveDialog(null)}
-              maxLength={80}
-              placeholder={t('დიზაინის სახელი')}
-              autoFocus
-            />
-            {saveError && <div className={s.modalError}>{saveError}</div>}
-            <div className={s.modalActions}>
-              <button type="button" className={s.modalGhost} onClick={() => setSaveDialog(null)} disabled={saving}>
-                {t('გაუქმება')}
-              </button>
-              {saveDialog.update && (
-                <button type="button" className={s.modalGhost} onClick={() => submitSave(true)} disabled={saving}>
-                  {t('ახლად შენახვა')}
-                </button>
-              )}
-              <button type="submit" className={s.modalPrimary} disabled={saving}>
-                {saving ? t('ინახება…') : saveDialog.update ? t('განახლება') : t('შენახვა')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {fileInputs}
+      {saveDialogView}
     </div>
   );
 }

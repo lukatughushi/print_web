@@ -44,11 +44,14 @@ function ModelReady({ url, onReady }) {
 
 const MODEL_URLS = {
   male: '/models/tshirt-male.glb',
+  gildan: '/models/GILDAN_T-SHIRT.glb',
+  gildan2: '/models/GILDAN_T_SHIRT.glb',
   hoodie: '/models/hoodie.glb',
+  gildan_hoodie: '/models/gildan_hoodie.glb',
   hoodie_zip: '/models/hoodie_zip.glb',
   cap: '/models/cap_main.glb',
   tote: '/models/tote_main.glb',
-  polo: '/models/polo-print-zones.glb',
+  polo: '/models/polo-print.glb',
   polo_ls: '/models/long-sleeve-polo-print.glb',
   longsleeve: '/models/long-sleeve-tshirt-print.glb',
   mug: '/models/mug-print-zones.glb',
@@ -68,6 +71,9 @@ const MODEL_URLS = {
 //               surface's true proportions, covers the WHOLE surface. For
 //               wide, short panels like a cap: designs keep their shape and
 //               can fill the entire printable area.
+//    'column'   the same for surfaces narrower than the editor (polo front):
+//               a full-height, centred column of the canvas covers it.
+//    'fit'      'band' or 'column', per side, whichever the surface needs.
 //  wrapPrint:  name of a print surface that wraps all the way around (mug).
 //               It becomes the single front print, edited as an unrolled
 //               label that spans the whole circumference.
@@ -94,6 +100,15 @@ const MODEL_OPTIONS = {
   // tshirt-male.glb: FRONT_PRINT has standard UVs, print_back flipped ones.
   // front_print has holes; front_print_fabric is the same zone, complete.
   male: { rotationY: 0, printFit: 'stretch', flipV: ['back'], printZone: { front: 'front_print_fabric' } },
+  // GILDAN_T-SHIRT.glb (t-shirt sub-model): FRONT_PRINT 27x54 cm,
+  // BACK_PRINT 30.5x51 cm, both narrower than the editor. Standard UVs.
+  gildan: { rotationY: 0, printFit: 'column', fullPrint: true },
+  // GILDAN_T_SHIRT.glb (t-shirt sub-model GILDAN_2): FRONT_PRINT 35x52 cm
+  // (wider than the editor), BACK_PRINT 30.5x51 cm (narrower). Standard UVs.
+  gildan2: { rotationY: 0, printFit: 'fit', fullPrint: true },
+  // gildan_hoodie.glb (hoodie sub-model): FRONT_PRINT 30x28 cm above the
+  // pocket, BACK_PRINT 33x44 cm, both wider than the editor. Standard UVs.
+  gildan_hoodie: { rotationY: 0, printFit: 'band', fullPrint: true },
   // hoodie.glb: front print ~27x25 cm, back ~22x31 cm.
   hoodie: { rotationY: 0, printFit: 'band' },
   // Front print is split around the zipper (merged on load, see
@@ -104,10 +119,10 @@ const MODEL_OPTIONS = {
   cap: { rotationY: Math.PI, printFit: 'band' },
   // tote_main.glb: square-ish front/back print panels, front faces +Z.
   tote: { rotationY: 0, printFit: 'band' },
-  // polo-print-zones.glb: front ~29x44 cm, back ~32x46 cm (close to the
-  // editor's proportions). Collar (rib) and body (jersey) take the colour;
-  // the buttons keep HARDWARE_COLOR.
-  polo: { rotationY: 0, printFit: 'stretch', flipV: true, fabricMaterial: ['rib', 'jersey'], fullPrint: true },
+  // polo-print.glb: one fabric mesh (buttons included, they take the colour).
+  // FRONT_PRINT 27x48 cm with a notch around the button placket, printable on
+  // both sides of it; BACK_PRINT 30.5x47.5 cm. Standard UVs.
+  polo: { rotationY: 0, printFit: 'column', fullPrint: true },
   // long-sleeve-polo-print.glb: same layout as the polo (flipped UVs);
   // pique body/sleeves and rib collar/cuffs take the colour, buttons don't.
   polo_ls: { rotationY: 0, printFit: 'stretch', flipV: true, fabricMaterial: ['pique', 'rib'], fullPrint: true },
@@ -125,7 +140,7 @@ const MODEL_OPTIONS = {
 
 const PRINT_MATERIAL_NAME = 'FRONT_PRINT';
 const BACK_PRINT_MATERIAL_NAME = 'BACK_PRINT';
-// Other exporters' names for the same surfaces (e.g. polo-print-zones.glb).
+// Other exporters' names for the same surfaces (e.g. mug-print-zones.glb).
 const PRINT_NAME_ALIASES = {
   front: [PRINT_MATERIAL_NAME, 'print_front'],
   back: [BACK_PRINT_MATERIAL_NAME, 'print_back'],
@@ -523,7 +538,14 @@ function computePrintMapping(mesh, uvBounds, { printFit, printWidthBoost }) {
     return { ax: k, bx: (1 - k) / 2, ay: 1, by: 0 };
   }
 
-  if (printFit === 'band') {
+  // 'fit': band for surfaces wider than the editor, column for narrower ones.
+  let fit = printFit;
+  if (fit === 'fit') {
+    const surfaceAspect = getTrueSurfaceAspect(mesh.geometry, uvBounds);
+    fit = surfaceAspect && surfaceAspect < editorAspect ? 'column' : 'band';
+  }
+
+  if (fit === 'band') {
     const surfaceAspect = getTrueSurfaceAspect(mesh.geometry, uvBounds);
     if (!surfaceAspect || surfaceAspect <= editorAspect) {
       return IDENTITY_MAPPING;
@@ -535,6 +557,20 @@ function computePrintMapping(mesh, uvBounds, { printFit, printWidthBoost }) {
     const bandTop = (1 - bandH) / 2;
 
     return { ax: 1, bx: 0, ay: 1 / bandH, by: -bandTop / bandH };
+  }
+
+  if (fit === 'column') {
+    const surfaceAspect = getTrueSurfaceAspect(mesh.geometry, uvBounds);
+    if (!surfaceAspect || surfaceAspect >= editorAspect) {
+      return IDENTITY_MAPPING;
+    }
+
+    // Narrower than the editor: a full-height, centred column of the canvas
+    // with the surface's proportions covers the whole surface (no squeezing).
+    const colW = surfaceAspect / editorAspect;
+    const colLeft = (1 - colW) / 2;
+
+    return { ax: 1 / colW, bx: -colLeft / colW, ay: 1, by: 0 };
   }
 
   return IDENTITY_MAPPING;
