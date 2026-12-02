@@ -7,9 +7,14 @@ import logo from '../assets/prenta/logo_prenta.webp';
 import s from './Navbar.module.css';
 import { useI18n } from '../i18n/i18n-context';
 import LangMenu from './LangMenu';
+import ThemeToggle from './ThemeToggle';
+import { LANGS } from '../i18n/i18n-context';
+import { useEffect, useState } from 'react';
 
 export default function Navbar() {
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
+  // Phones: the links, language and theme live in a menu behind ☰.
+  const [menuOpen, setMenuOpen] = useState(false);
   const cartCount = useCartStore((st) => st.items.reduce((sum, it) => sum + (it.quantity || 1), 0));
   const favCount = useFavStore((st) => st.ids.length);
   const { pathname } = useLocation();
@@ -19,6 +24,27 @@ export default function Navbar() {
   const studioPath = '/design/start';
   const studioActive = pathname.startsWith('/design');
   const shopActive = pathname.startsWith('/shop') || pathname.startsWith('/product');
+
+  // Close the phone menu on navigation and with Escape.
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setMenuOpen(false);
+  }
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  const links = [
+    { to: '/', label: t('მთავარი'), active: pathname === '/' },
+    { to: '/shop', label: t('მაღაზია'), active: shopActive },
+    { to: studioPath, label: t('კონსტრუქტორი'), active: studioActive },
+    { to: '/corporate', label: t('ბიზნესისთვის'), active: pathname.startsWith('/corporate') },
+    { to: '/about', label: t('ჩვენს შესახებ'), active: pathname.startsWith('/about') },
+  ];
 
   return (
     <header className={s.header}>
@@ -55,6 +81,7 @@ export default function Navbar() {
 
         {/* ── Cart ──────────────────────────────────────────── */}
         <div className={s.right}>
+          <ThemeToggle className={`${s.iconBtn} ${s.themeBtn}`} />
           <LangMenu />
           {isAuthenticated ? (
             <UserMenu />
@@ -85,9 +112,58 @@ export default function Navbar() {
             <span className={s.cartLabel}>{t('კალათა')}</span>
             <span className={s.badge}>{cartCount}</span>
           </Link>
+          <button
+            type="button"
+            className={s.burger}
+            aria-label={t('მენიუ')}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d={menuOpen ? 'M6 6l12 12M18 6 6 18' : 'M4 7h16M4 12h16M4 17h16'} />
+            </svg>
+          </button>
         </div>
 
       </div>
+
+      {menuOpen && (
+        <>
+          <div className={s.sheetBack} onClick={() => setMenuOpen(false)} />
+          <div className={s.sheet}>
+            <nav className={s.sheetLinks}>
+              {links.map((l) => (
+                <Link key={l.to} to={l.to} className={`${s.sheetLink} ${l.active ? s.sheetLinkOn : ''}`}>
+                  {l.label}
+                </Link>
+              ))}
+              <Link to="/shop?fav=1" className={s.sheetLink}>
+                {t('რჩეულები')}
+                {favCount > 0 && <span className={s.sheetCount}>{favCount}</span>}
+              </Link>
+              {!isAuthenticated && (
+                <Link to="/login" className={s.sheetLink}>{t('შესვლა')}</Link>
+              )}
+            </nav>
+            <div className={s.sheetRow}>
+              <div className={s.sheetLangs} role="group" aria-label="ენა / Language / Язык">
+                {LANGS.map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    aria-pressed={lang === l.code}
+                    className={lang === l.code ? s.sheetLangOn : ''}
+                    onClick={() => setLang(l.code)}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+              <ThemeToggle className={s.sheetTheme} withLabel />
+            </div>
+          </div>
+        </>
+      )}
     </header>
   );
 }

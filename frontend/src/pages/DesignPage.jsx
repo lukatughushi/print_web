@@ -373,8 +373,9 @@ function useMediaQuery(query) {
   return match;
 }
 
-// Steps of the phone layout.
-const STEPS = ['პროდუქტი', 'ფერი და ზომა', 'დიზაინი', 'შეკვეთა'];
+
+// Phones: top tabs, and the tools under the preview on the design tab.
+const M_TABS = ['design', 'layers', 'order'];
 
 const MORE_ICONS = {
   heart: <Icon d="M12 20s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9.3 5c-2.3 4.6-9.3 9-9.3 9z" size={22} width={1.8} />,
@@ -1125,7 +1126,8 @@ export default function DesignPage() {
   // Layout: steps on phones, a product page on wider screens. Only one is
   // rendered at a time, so the editor and the 3D view exist once.
   const isMobile = useMediaQuery(MOBILE_QUERY);
-  const [step, setStep] = useState(1);
+  const [mTab, setMTab] = useState('design');
+  const [mTool, setMTool] = useState('product');
   const [designOpen, setDesignOpen] = useState(true);
   const favIds = useFavStore((st) => st.ids);
   const toggleFav = useFavStore((st) => st.toggle);
@@ -1159,11 +1161,14 @@ export default function DesignPage() {
     return () => ro?.disconnect();
   }, []);
 
-  // Phones: picking something on the garment opens the design step.
+  // Phones: picking something on the garment opens its tool.
   const [stepSelFor, setStepSelFor] = useState(selectedId);
   if (stepSelFor !== selectedId) {
     setStepSelFor(selectedId);
-    if (isMobile && selectedId) setStep(3);
+    if (isMobile && selectedId) {
+      setMTab('design');
+      setMTool('edit');
+    }
   }
 
   const shirtHex =
@@ -2827,7 +2832,6 @@ export default function DesignPage() {
   const sizeText = oneSize ? t('ერთი ზომა') : selectedSize;
   const textValue = editingText ? editingText.text : textInput;
   const fontSizeNow = Math.round(selectedText?.fontSize ?? fontSize);
-  const toolOpen = tool === 'text' || tool === 'image';
 
   const changeFontSize = (delta) => {
     const next = clampFont(fontSizeNow + delta);
@@ -3715,69 +3719,90 @@ export default function DesignPage() {
     </div>
   );
 
-  /* ── Phones: four steps under a pinned preview ─────────── */
+  /* ── Phones: tabs, a dark preview and a tool sheet ──────── */
 
   if (isMobile) {
-    const goStep = (n) => {
-      if (n < 1 || n > STEPS.length) return;
-      if (n === 3 && !toolOpen) setTool('text');
-      setStep(n);
+    const tabLabels = { design: t('დიზაინი'), layers: t('ლეიერები'), order: t(GEO.order) };
+    const tools = [
+      ['product', t('პროდუქტი'), ICONS.product],
+      ['color', t('ფერი'), ICONS.color],
+      ['text', t('ტექსტი'), ICONS.text],
+      ['image', t('სურათი'), ICONS.image],
+    ];
+    const toolOn = (id) => (id === 'text' || id === 'image' ? mTool === 'edit' && tool === id : mTool === id);
+    const pickTool = (id) => {
+      if (id === 'text' || id === 'image') {
+        setTool(id);
+        setMTool('edit');
+      } else {
+        setMTool(id);
+      }
     };
+    const footSum = [t('სულ'), orderProduct && sizeText, t(shirtColorInfo.name)].filter(Boolean).join(' · ');
     return (
       <div className={s.mPage}>
-        <div className={s.mSteps}>
-          <div className={s.mBars}>
-            {STEPS.map((label, i) => {
-              const n = i + 1;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-label={t(label)}
-                  className={n < step ? s.mBarDone : n === step ? s.mBarNow : ''}
-                  onClick={() => n < step && goStep(n)}
-                />
-              );
-            })}
-          </div>
-          <div className={s.mStepText}>
-            <b>{step} {t(STEPS[step - 1])}</b>
-            <span>{step < STEPS.length ? `${t('შემდეგი:')} ${t(STEPS[step])}` : t('ბოლო ნაბიჯი')}</span>
-          </div>
+        <div className={s.mTabsBar}>
+        <div className={s.mTabs} role="tablist">
+          {M_TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mTab === id}
+              className={mTab === id ? s.mTabOn : ''}
+              onClick={() => setMTab(id)}
+            >
+              {tabLabels[id]}
+              {id === 'layers' && layerList.length > 0 && <span className={s.mBadge}>{layerList.length}</span>}
+            </button>
+          ))}
+        </div>
         </div>
 
         {stageView}
 
-        <div className={s.mPanel}>
-          {step === 1 && productPicker}
-          {step === 1 && modelPicker}
-
-          {step === 2 && (
+        <div className={s.mSheet}>
+          {mTab === 'design' && (
             <>
-              {colorPicker}
+              <div className={s.mTools}>
+                {tools.map(([id, label, icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={toolOn(id)}
+                    className={toolOn(id) ? s.mToolOn : ''}
+                    onClick={() => pickTool(id)}
+                  >
+                    {icon}
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {mTool === 'product' && (
+                <>
+                  {productPicker}
+                  {modelPicker}
+                </>
+              )}
+              {mTool === 'color' && colorPicker}
+              {mTool === 'edit' && (tool === 'image' ? imageTool : textTool)}
+            </>
+          )}
+
+          {mTab === 'layers' && layersBox}
+
+          {mTab === 'order' && (
+            <>
               {sizePicker}
               <div className={s.qtyRow}>
                 <b>{t(GEO.qty)}</b>
                 {qtyStepper}
               </div>
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              {toolSwitch}
-              {tool === 'image' ? imageTool : textTool}
-              {layersBox}
-            </>
-          )}
-
-          {step === 4 && (
-            <>
               <div className={s.review}>
                 <div className={s.reviewHead}>
                   <span className={s.reviewIcon}>{productIcon(activeCat, 28)}</span>
                   <span>
-                    <b className={s.serif}>{t(activeCat.label)}</b>
+                    <b className={s.serif}>{modelLabel ? `${t(activeCat.label)} ${modelLabel}` : t(activeCat.label)}</b>
                     <span className={s.muted}>{t('შენი დიზაინით')}</span>
                   </span>
                 </div>
@@ -3788,34 +3813,11 @@ export default function DesignPage() {
                     <span className={s.dot} style={{ background: shirtColorInfo.hex }} />
                   </b>
                 </div>
-                {orderProduct && (
-                  <div className={s.reviewRow}>
-                    <span>{t(GEO.size)}</span>
-                    <b>{sizeText}</b>
-                  </div>
-                )}
                 <div className={s.reviewRow}>
                   <span>{t('დიზაინი')}</span>
                   <b>{designLabel}</b>
                 </div>
-                <div className={s.reviewRow}>
-                  <span>{t(GEO.qty)}</span>
-                  {qtyStepper}
-                </div>
               </div>
-              <div className={s.reviewTotal}>
-                <span>{t('სულ')}</span>
-                <b>{totalText}</b>
-              </div>
-              <button
-                type="button"
-                className={s.outlineBtn}
-                onClick={handleAddToCart}
-                disabled={cartAdded || !canOrder}
-              >
-                {ICONS.cart}
-                {cartAdded ? t('✓ დამატებულია') : t('კალათაში დამატება')}
-              </button>
               {saveButton}
               {notForSale}
             </>
@@ -3824,39 +3826,23 @@ export default function DesignPage() {
 
         <div className={s.mFoot}>
           <div className={s.mFootSum}>
-            <span>
-              {t(activeCat.label)} · {t(shirtColorInfo.name)}
-              {orderProduct && sizeText ? ` · ${sizeText}` : ''}
-            </span>
-            <b>{t('სულ')} {totalText}</b>
+            <span>{footSum}</span>
+            <b>{totalText}</b>
           </div>
-          <div className={s.mFootBtns}>
+          {mTab === 'order' ? (
             <button
               type="button"
-              className={s.backBtn}
-              disabled={step === 1}
-              onClick={() => goStep(step - 1)}
+              className={s.mOrderBtn}
+              onClick={handleAddToCart}
+              disabled={cartAdded || !canOrder}
             >
-              {MORE_ICONS.arrowLeft}
-              {t('უკან')}
+              {cartAdded ? t('✓ დამატებულია') : t('კალათაში დამატება')}
             </button>
-            {step < STEPS.length ? (
-              <button type="button" className={s.nextBtn} onClick={() => goStep(step + 1)}>
-                {t('შემდეგი')}
-                {MORE_ICONS.arrowRight}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={`${s.nextBtn} ${s.nextOrder}`}
-                onClick={handleAddToCart}
-                disabled={!canOrder}
-              >
-                {t(GEO.order)}
-                {MORE_ICONS.check}
-              </button>
-            )}
-          </div>
+          ) : (
+            <button type="button" className={s.mOrderBtn} onClick={() => setMTab('order')}>
+              {t(GEO.order)}
+            </button>
+          )}
         </div>
 
         {fileInputs}

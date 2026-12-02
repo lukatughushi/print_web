@@ -637,4 +637,7 @@ export default {
   "ფერი და ზომა": "Colour and size",
   "მოდელი": "Model",
   "კლასიკური": "Classic",
+  "მუქი რეჟიმი": "Dark mode",
+  "ღია რეჟიმი": "Light mode",
+  "მენიუ": "Menu",
 };

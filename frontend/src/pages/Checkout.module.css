@@ -3,7 +3,7 @@
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: #5A6B7E;
+  color: var(--tx-5a6b7e);
   margin: 6px 0 -4px;
 }
 
@@ -17,14 +17,14 @@
 }
 
 .grow { flex: 1; min-width: 0; }
-.fee { font-weight: 700; color: #16283F; white-space: nowrap; }
+.fee { font-weight: 700; color: var(--tx-16283f); white-space: nowrap; }
 
-.hint { font-size: 14px; color: #8A98A6; margin: -6px 0 0; line-height: 1.5; }
+.hint { font-size: 14px; color: var(--tx-8a98a6); margin: -6px 0 0; line-height: 1.5; }
 
 .signedIn {
   font-size: 14px;
-  color: #5A6B7E;
-  background: #F7F2EE;
+  color: var(--tx-5a6b7e);
+  background: var(--bg-f7f2ee);
   border-radius: 12px;
   padding: 12px 14px;
 }

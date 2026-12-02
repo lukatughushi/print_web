@@ -58,7 +58,7 @@
 }
 .barFill {
   height: 100%;
-  background: #fff;
+  background: var(--bg-fff);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform .4s ease;
