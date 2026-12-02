@@ -117,7 +117,9 @@ const MODEL_OPTIONS = {
   hoodie_zip: { rotationY: 0, printFit: 'band', fabricMaterial: 'FABRIC' },
   // cap_main.glb (Claude Design export, processed like GILDAN): brim faces +Z;
   // FRONT_PRINT 12x5.4 cm on the crown, BACK_PRINT 9x4.2 cm above the strap.
-  cap: { rotationY: 0, printFit: 'band', fullPrint: true },
+  // printLift: the crown's centre seam is narrower than the print mesh, so the
+  // print is drawn a little nearer the camera to cover it.
+  cap: { rotationY: 0, printFit: 'band', fullPrint: true, printLift: 0.004 },
   // tote_main.glb: square-ish front/back print panels, front faces +Z.
   tote: { rotationY: 0, printFit: 'band' },
   // polo-print.glb: one fabric mesh (buttons included, they take the colour).
@@ -751,8 +753,29 @@ function getPrintSurfaceAspect(geometry) {
   return dims[0] / dims[1];
 }
 
-function configurePrintMaterial(material) {
+/**
+ * lift (scene units) draws the print that much nearer the camera than it is,
+ * so thin seams or ridges of the fabric can't show through it. Only the depth
+ * changes visibly: the shift is along the view ray.
+ */
+function configurePrintMaterial(material, lift = 0) {
   if (!material) return;
+
+  // Keyed on the hook itself: material clones copy userData but not hooks.
+  if ((material.onBeforeCompile.printLift || 0) !== lift) {
+    const hook = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        mvPosition.xyz += normalize(-mvPosition.xyz) * ${lift.toFixed(5)};
+        gl_Position = projectionMatrix * mvPosition;`
+      );
+    };
+    hook.printLift = lift;
+    material.onBeforeCompile = hook;
+    material.customProgramCacheKey = () => `printLift:${lift}`;
+    material.needsUpdate = true;
+  }
 
   configureBaseMaterial(material);
 
@@ -932,7 +955,7 @@ function GarmentMesh({
   const { scene } = useGLTF(modelUrl);
 
   const options = MODEL_OPTIONS[productType] ?? {};
-  const { rotationY = 0, fabricMaterial, flipV = false, scale = 1, wrapPrint, wrapCenterU, wrapGapU, printZone = NO_ZONES, fullPrint = false } = options;
+  const { rotationY = 0, fabricMaterial, flipV = false, scale = 1, wrapPrint, wrapCenterU, wrapGapU, printZone = NO_ZONES, fullPrint = false, printLift = 0 } = options;
 
   const {
     model,
@@ -992,7 +1015,7 @@ function GarmentMesh({
             found[side].uvBounds;
 
           object.renderOrder = 1;
-          configurePrintMaterial(material);
+          configurePrintMaterial(material, printLift);
         } else {
           object.renderOrder = 0;
           configureBaseMaterial(material);
@@ -1055,7 +1078,7 @@ function GarmentMesh({
       modelSize: size,
       wrapDiameter,
     };
-  }, [scene, flipV, wrapPrint, wrapCenterU, wrapGapU, printZone, fullPrint]);
+  }, [scene, flipV, wrapPrint, wrapCenterU, wrapGapU, printZone, fullPrint, printLift]);
 
   // Scale that fits the model (as turned by rotationY) into the viewer.
   const viewSize = useThree((state) => state.size);
@@ -1158,7 +1181,8 @@ function GarmentMesh({
 
             object.renderOrder = 1;
             configurePrintMaterial(
-              material
+              material,
+              printLift
             );
 
             return;
@@ -1185,6 +1209,7 @@ function GarmentMesh({
     fabricMaterial,
     frontTexture,
     backTexture,
+    printLift,
   ]);
 
   // A tap (not a drag) on a print surface: where on the editor canvas it

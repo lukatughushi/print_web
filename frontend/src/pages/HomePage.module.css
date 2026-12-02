@@ -46,8 +46,9 @@
 .btnOutline:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 
 /* ── Hero ────────────────────────────────────────────────── */
+/* The hero keeps its own colours in both themes (it is dark already). */
 .hero {
-  background: var(--bg-16233b);
+  background: #16233B;
   color: #fff;
   position: relative;
   overflow: hidden;
@@ -115,7 +116,7 @@
   height: 36px;
   border-radius: 999px;
   object-fit: cover;
-  border: 2px solid var(--bd-16233b);
+  border: 2px solid #16233B;
 }
 .avatars img + img { margin-left: -10px; }
 .proofText {
@@ -159,8 +160,8 @@
   gap: 10px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: var(--bg-fff);
-  color: var(--tx-16233b);
+  background: #fff;
+  color: #16233B;
   box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .4);
   animation: floaty 5s ease-in-out infinite;
 }
@@ -169,14 +170,14 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: var(--bg-fbe7eb);
+  background: #FBE7EB;
   color: #EF5F7A;
   display: grid;
   place-items: center;
   font-weight: 700;
 }
 .chipTitle { font-weight: 700; font-size: 13.5px; }
-.chipSub { font-size: 11.5px; color: var(--tx-6b7385); }
+.chipSub { font-size: 11.5px; color: #6B7385; }
 
 @keyframes floaty {
   0%, 100% { transform: translateY(0); }

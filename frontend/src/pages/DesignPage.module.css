@@ -206,12 +206,6 @@
   inset: 0;
 }
 
-/* Phones: side columns hold the buttons; the garment keeps the middle. */
-.mStage .viewer3D {
-  left: 48px;
-  right: 48px;
-}
-
 .viewerFlat {
   position: absolute;
   inset: 0;
