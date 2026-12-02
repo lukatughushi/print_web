@@ -3,7 +3,7 @@
 // with no choice, the device's own setting decides.
 (function () {
   var theme = null;
-  try { theme = localStorage.getItem('theme'); } catch (e) { /* storage blocked */ }
+  try { theme = localStorage.getItem('theme'); } catch { /* storage blocked */ }
   if (theme !== 'dark' && theme !== 'light') {
     theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }

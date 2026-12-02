@@ -139,7 +139,8 @@ export function isOnSale(product) {
 // Absolute and data: URLs are returned unchanged.
 export function assetUrl(url) {
   if (!url) return null;
-  return /^(https?:|data:)/.test(url) ? url : `${API_BASE}${url}`;
+  if (/^(https?:|data:)/i.test(url)) return url;
+  return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
 // Resolve a product's mockup image to an absolute URL (handles bare paths).

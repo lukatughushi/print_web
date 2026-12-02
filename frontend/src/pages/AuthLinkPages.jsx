@@ -7,6 +7,18 @@ import { useI18n } from '../i18n/i18n-context';
 
 const linkCls = 'font-semibold text-coral hover:text-navy!';
 
+/**
+ * Error for a link from an e-mail. A missing or cut-off token fails the
+ * server's input check with an English message; the visitor only needs to
+ * know the link doesn't work.
+ */
+function linkError(err, t) {
+  const message = err?.response?.data?.message;
+  const text = Array.isArray(message) ? message.join(' ') : String(message ?? '');
+  if (err?.response?.status === 400 && /\btoken\b/i.test(text)) return t('ბმული არასწორია ან ვადაგასულია');
+  return getErrorMessage(err, t('ბმული არასწორია ან ვადაგასულია'));
+}
+
 function Notice({ children }) {
   return <p className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{children}</p>;
 }
@@ -28,7 +40,7 @@ export function VerifyEmailPage() {
         startSession(data);
         navigate('/account', { replace: true });
       })
-      .catch((err) => setError(getErrorMessage(err, t('ბმული არასწორია ან ვადაგასულია'))));
+      .catch((err) => setError(linkError(err, t)));
   }, [params, startSession, navigate, t]);
 
   return (
@@ -104,7 +116,7 @@ export function ResetPasswordPage() {
       await api.post('/api/auth/reset-password', { token: params.get('token') || '', password: form.password });
       setDone(true);
     } catch (err) {
-      setError(getErrorMessage(err, t('ბმული არასწორია ან ვადაგასულია')));
+      setError(linkError(err, t));
     } finally {
       setLoading(false);
     }
@@ -149,7 +161,7 @@ export function ConfirmPasswordPage() {
         if (data?.accessToken) startSession(data);
         setState({ done: true, error: '' });
       })
-      .catch((err) => setState({ done: false, error: getErrorMessage(err, t('ბმული არასწორია ან ვადაგასულია')) }));
+      .catch((err) => setState({ done: false, error: linkError(err, t) }));
   }, [params, t, startSession]);
 
   return (

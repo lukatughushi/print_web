@@ -17,8 +17,13 @@ export interface Page<T> {
 
 /** Page number and size from query strings, clamped to sane bounds. */
 export function pageParams(query: PageQuery) {
-  const page = Math.max(1, Math.floor(Number(query.page)) || 1);
-  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(Number(query.pageSize)) || DEFAULT_PAGE_SIZE));
+  // Only finite whole numbers; "Infinity" would reach MongoDB's skip().
+  const whole = (v?: string) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const page = Math.max(1, whole(query.page) || 1);
+  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, whole(query.pageSize) || DEFAULT_PAGE_SIZE));
   return { page, pageSize };
 }
 

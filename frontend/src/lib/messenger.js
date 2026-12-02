@@ -22,6 +22,9 @@ export function messengerLink(value) {
   } catch {
     return '';
   }
+  // The address itself must be Facebook's (not e.g. facebook.com.evil.com).
+  const host = url.hostname.toLowerCase();
+  if (!['m.me', 'facebook.com', 'fb.com', 'messenger.com'].some((h) => host === h || host.endsWith(`.${h}`))) return '';
   const parts = url.pathname.split('/').filter(Boolean);
   const id = url.searchParams.get('id');
 

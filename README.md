@@ -9,7 +9,6 @@ printweb/
 │   └── .env.example      # VITE_API_URL
 ├── backend/              # NestJS + MongoDB Atlas → Render (rootDir: backend)
 │   └── .env.example      # MONGODB_URI, JWT_SECRET, CORS_ORIGINS, …
-├── legacy/server/        # old Express + Prisma API, kept for reference while porting
 ├── render.yaml           # Render blueprint (must live at the repo root)
 └── package.json          # dev helpers only (concurrently); not a deploy target
 ```

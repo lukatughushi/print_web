@@ -65,7 +65,7 @@ const MODEL_URLS = {
 //    'stretch'  whole canvas → whole surface (t-shirt: the surface already
 //               has roughly the editor's proportions).
 //    'squeeze'  whole canvas, narrowed horizontally by a printWidthBoost-
-//               tuned amount (was used for the old hoodie_main.glb; kept
+//               tuned amount (was used for an older hoodie model; kept
 //               for models that need a hand-tuned fit).
 //    'band'     a full-width horizontal band of the canvas, cut to the
 //               surface's true proportions, covers the WHOLE surface. For
