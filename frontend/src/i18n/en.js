@@ -640,4 +640,5 @@ export default {
   "მუქი რეჟიმი": "Dark mode",
   "ღია რეჟიმი": "Light mode",
   "მენიუ": "Menu",
+  'საბეჭდი არე': 'Print area',
 };

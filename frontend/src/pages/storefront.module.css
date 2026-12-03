@@ -291,17 +291,21 @@
 .lineMeta { font-size: 13px; color: var(--tx-8a98a6); margin-top: 2px; }
 .lineRight { text-align: right; }
 .lineRemove {
-  display: block;
-  font-size: 12px;
-  color: var(--tx-8a98a6);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #EF5F79;
   cursor: pointer;
-  margin: 8px 0 0 auto;
-  padding: 0;
+  margin: 10px 0 0 auto;
+  padding: 6px 10px;
   background: none;
   border: none;
-  transition: color .15s;
+  border-radius: 999px;
+  transition: background .15s, color .15s;
 }
-.lineRemove:hover { color: #EF5F79; }
+.lineRemove:hover { background: rgba(239, 95, 121, .12); color: #ff7a92; }
 
 .summary {
   background: var(--bg-fff);

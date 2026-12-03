@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -72,9 +73,7 @@ function defaultColorIndex(id = '', count = 1) {
 
 function HeartIcon({ filled }) {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-    </svg>
+    <Icon name={filled ? 'heart-filled' : 'heart'} size={15} />
   );
 }
 
@@ -158,9 +157,7 @@ export default function ProductCard({ product, currency = '₾' }) {
             aria-label={product.inStock === false ? t('მარაგში არ არის') : t('კალათაში დამატება')}
             title={product.inStock === false ? t('მარაგში არ არის') : t('კალათაში დამატება')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d={added ? 'M5 12l5 5 9-10' : 'M12 5v14M5 12h14'} />
-            </svg>
+            <Icon name={added ? 'check' : 'plus'} size={16} />
           </button>
         </div>
       </div>

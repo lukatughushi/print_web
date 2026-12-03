@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useEffect, useRef, useState } from 'react';
 import { LANGS, useI18n } from '../i18n/i18n-context';
 import s from './Navbar.module.css';
@@ -36,13 +37,9 @@ export default function LangMenu() {
         aria-expanded={open}
         aria-label={`ენა / Language / Язык: ${current.name}`}
       >
-        <svg className={s.langGlobe} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-        </svg>
+        <Icon name="world" size={15} className={s.langGlobe} />
         <span className={s.langCode}>{current.label}</span>
-        <svg className={`${s.langChev} ${open ? s.langChevOpen : ''}`} width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Icon name="chevron-down" size={11} stroke={2.6} className={`${s.langChev} ${open ? s.langChevOpen : ''}`} />
       </button>
       {open && (
         <div className={`${s.menu} ${s.langList}`} role="menu">
@@ -58,9 +55,7 @@ export default function LangMenu() {
               <span className={s.langItemCode}>{l.label}</span>
               <span className={s.langItemName}>{l.name}</span>
               {l.code === lang && (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-                  <path d="m5 12 5 5 9-10" />
-                </svg>
+                <Icon name="check" size={15} stroke={2.4} />
               )}
             </button>
           ))}

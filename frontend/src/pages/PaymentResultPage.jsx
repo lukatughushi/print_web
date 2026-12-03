@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../lib/api';
@@ -90,7 +91,7 @@ export default function PaymentResultPage() {
   } else if (status === 'paid') {
     body = (
       <>
-        <div className={s.doneIcon}>✓</div>
+        <div className={s.doneIcon}><Icon name="check" size="1em" /></div>
         <h1 className={s.h1}>{t('გადახდა მიღებულია')}</h1>
         <p className={s.doneText}>
           {t('შეკვეთის ნომერი')} <strong>{order.number}</strong>. {t('დაგიკავშირდებით {phone} ნომერზე დადასტურებისთვის.', { phone: order.phone })}

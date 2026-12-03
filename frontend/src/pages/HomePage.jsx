@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
@@ -148,7 +149,7 @@ export default function HomePage() {
             </div>
             <div className={s.heroChips}>
               <div className={s.chip}>
-                <span className={s.chipIcon}>✓</span>
+                <span className={s.chipIcon}><Icon name="check" size="1em" /></span>
                 <div><div className={s.chipTitle}>{t('მზადდება 2 სამუშაო დღეში')}</div><div className={s.chipSub}>{t('მიწოდება მესამე დღეს')}</div></div>
               </div>
               <div className={`${s.chip} ${s.chipB}`}>
@@ -193,7 +194,7 @@ export default function HomePage() {
                       <span className={s.catFrom}>{t('{price}-დან', { price: money(tileFrom(b)) })}</span>
                     )}
                   </span>
-                  <span className={s.catArrow}>→</span>
+                  <span className={s.catArrow}><Icon name="arrow-right" size="1em" /></span>
                 </span>
               </Link>
             ))}
@@ -204,7 +205,7 @@ export default function HomePage() {
               </span>
               <span className={s.catBar}>
                 <span className={s.catName}>{t('ყველა პროდუქტი')}</span>
-                <span className={s.catArrow}>→</span>
+                <span className={s.catArrow}><Icon name="arrow-right" size="1em" /></span>
               </span>
             </Link>}
           </div>

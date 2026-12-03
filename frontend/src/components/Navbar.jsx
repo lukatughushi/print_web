@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import useCartStore from '../store/cartStore';
 import useFavStore from '../store/favStore';
@@ -93,22 +94,16 @@ export default function Navbar() {
               title={t('შესვლა')}
             >
               {/* Phones show a person icon instead of the word. */}
-              <svg className={s.loginIcon} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z" />
-              </svg>
+              <Icon name="user" size={18} className={s.loginIcon} />
               <span className={s.loginLabel}>{t('შესვლა')}</span>
             </NavLink>
           )}
           <Link to="/shop?fav=1" className={s.iconBtn} aria-label={t('რჩეულები')} title={t('რჩეულები')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-            </svg>
+            <Icon name="heart" size={18} />
             {favCount > 0 && <span className={s.favBadge}>{favCount}</span>}
           </Link>
           <Link to="/cart" className={s.cart} aria-label={t('კალათა')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M5 7h14l-1.5 12h-11z" /><path d="M9 7a3 3 0 0 1 6 0" />
-            </svg>
+            <Icon name="shopping-bag" size={18} />
             <span className={s.cartLabel}>{t('კალათა')}</span>
             <span className={s.badge}>{cartCount}</span>
           </Link>
@@ -119,9 +114,7 @@ export default function Navbar() {
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d={menuOpen ? 'M6 6l12 12M18 6 6 18' : 'M4 7h16M4 12h16M4 17h16'} />
-            </svg>
+            <Icon name={menuOpen ? 'x' : 'menu-2'} size={24} />
           </button>
         </div>
 

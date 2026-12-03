@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api, { getErrorMessage } from '../lib/api';
@@ -152,7 +153,7 @@ function OrdersTab({ orders }) {
               </span>
               <span className={`${s.status} ${o.status === 'CANCELLED' ? s.statusOff : ''}`}>{STATUS_LABELS[o.status] ? t(STATUS_LABELS[o.status]) : o.status}</span>
               <span className={s.orderTotal}>{Math.round(o.total)} ₾</span>
-              <span className={`${s.chev} ${isOpen ? s.chevOpen : ''}`} aria-hidden="true">⌄</span>
+              <span className={`${s.chev} ${isOpen ? s.chevOpen : ''}`} aria-hidden="true"><Icon name="chevron-down" size="1em" /></span>
             </button>
             {isOpen && (
               <div className={s.orderBody}>
@@ -272,9 +273,7 @@ function DesignsTab({ designs, setDesigns, products }) {
                   <button type="button" className={s.btnSmallPrimary} onClick={() => openDesign(d)}>{t('გახსნა')}</button>
                   <button type="button" className={s.btnSmall} onClick={() => setRenaming({ id: d.id, name: d.name })}>{t('სახელი')}</button>
                   <button type="button" className={s.iconDel} onClick={() => remove(d)} aria-label={t('წაშლა')} title={t('წაშლა')}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                    </svg>
+                    <Icon name="trash" size={14} />
                   </button>
                 </div>
               </div>
@@ -354,7 +353,7 @@ function MediaTab({ media, setMedia }) {
               <span className={s.mediaImg}><img src={fileUrl(m.url)} alt={m.name} loading="lazy" /></span>
               <figcaption className={s.mediaCap}>
                 <span className={s.mediaName} title={m.name}>{m.name}</span>
-                <button type="button" className={s.iconDel} onClick={() => remove(m)} aria-label={t('წაშლა')} title={t('წაშლა')}>×</button>
+                <button type="button" className={s.iconDel} onClick={() => remove(m)} aria-label={t('წაშლა')} title={t('წაშლა')}><Icon name="x" size="1em" /></button>
               </figcaption>
             </figure>
           ))}

@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../lib/api';
@@ -257,7 +258,7 @@ function OrderDrawer({ order, onClose, onSaved }) {
             <h2 className={s.drawerTitle}>{order.number}</h2>
             <div className={s.muted} style={{ fontSize: 12.5 }}>{shortDate(order.createdAt, true)}</div>
           </div>
-          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="დახურვა">✕</button>
+          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="დახურვა"><Icon name="x" size="1em" /></button>
         </div>
 
         <div className={s.drawerBody}>
@@ -354,7 +355,7 @@ function OrderDrawer({ order, onClose, onSaved }) {
       {zoom && (
         <div className={s.zoomBack} onClick={() => setZoom(null)} role="dialog" aria-label="სურათი">
           <img src={zoom} alt="" className={s.zoomImg} />
-          <button type="button" className={s.zoomClose} onClick={() => setZoom(null)} aria-label="დახურვა">×</button>
+          <button type="button" className={s.zoomClose} onClick={() => setZoom(null)} aria-label="დახურვა"><Icon name="x" size="1em" /></button>
         </div>
       )}
     </>

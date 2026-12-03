@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
@@ -184,7 +185,7 @@ export default function LogsPage() {
                     <td className={`${s.nowrap} ${s.muted}`} style={{ fontSize: 12.5 }}>{log.ip || '—'}</td>
                     <td>
                       {log.ok
-                        ? <span className={`${s.badge} ${s['tone-green']}`}>✓ წარმატება</span>
+                        ? <span className={`${s.badge} ${s['tone-green']}`}><Icon name="check" size="1em" /> წარმატება</span>
                         : <span className={`${s.badge} ${s['tone-pink']}`} title={log.error}>შეცდომა {log.status}</span>}
                     </td>
                   </tr>

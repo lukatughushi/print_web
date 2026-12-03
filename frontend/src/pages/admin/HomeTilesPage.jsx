@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { useEffect, useRef, useState } from 'react';
 import api, { getErrorMessage } from '../../lib/api';
 import { CATEGORIES } from '../../lib/catalog';
@@ -85,7 +86,7 @@ function TileCard({ tile, index, count, onChange, onMove, onRemove, onError }) {
             <div className={h.cats}>
               {tile.cats.map((code) => (
                 <button key={code} type="button" className={`${h.cat} ${h.catOn}`} onClick={() => toggleCat(code)} title="ამოშლა">
-                  {CATEGORIES.find((c) => c.code === code)?.label || code} ✕
+                  {CATEGORIES.find((c) => c.code === code)?.label || code} <Icon name="x" size="1em" />
                 </button>
               ))}
             </div>

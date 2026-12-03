@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../lib/api';
@@ -307,7 +308,7 @@ export default function CheckoutPage() {
     return (
       <main className={s.page}>
         <div className={s.done}>
-          <div className={s.doneIcon}>✓</div>
+          <div className={s.doneIcon}><Icon name="check" size="1em" /></div>
           <h1 className={s.h1}>{t('შეკვეთა მიღებულია')}</h1>
           <p className={s.doneText}>
             {t('შეკვეთის ნომერი')} <strong>{done.orderNo}</strong>. {t('დაგიკავშირდებით {phone} ნომერზე დადასტურებისთვის.', { phone: form.phone })}

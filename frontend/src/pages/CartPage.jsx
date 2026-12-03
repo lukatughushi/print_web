@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
@@ -94,11 +95,11 @@ export default function CartPage() {
                     {money((it.basePrice || 0) * (it.quantity || 1), cur)}
                   </div>
                   <div className={`${s.qty} ${s.qtySm}`}>
-                    <button type="button" onClick={() => setQty(i, (it.quantity || 1) - 1)} aria-label={t('კლება')}>−</button>
+                    <button type="button" onClick={() => setQty(i, (it.quantity || 1) - 1)} aria-label={t('კლება')}><Icon name="minus" size={14} /></button>
                     <span>{it.quantity || 1}</span>
-                    <button type="button" onClick={() => setQty(i, (it.quantity || 1) + 1)} aria-label={t('მატება')}>+</button>
+                    <button type="button" onClick={() => setQty(i, (it.quantity || 1) + 1)} aria-label={t('მატება')}><Icon name="plus" size={14} /></button>
                   </div>
-                  <button className={s.lineRemove} onClick={() => removeItem(i)}>{t('წაშლა')}</button>
+                  <button type="button" className={s.lineRemove} onClick={() => removeItem(i)}><Icon name="trash" size={18} />{t('წაშლა')}</button>
                 </div>
               </div>
             ))}

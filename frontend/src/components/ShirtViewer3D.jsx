@@ -12,11 +12,13 @@ import {
 
 import {
   Canvas,
+  createPortal,
   useFrame,
   useThree,
 } from '@react-three/fiber';
 
 import {
+  Line,
   OrbitControls,
   useGLTF,
 } from '@react-three/drei';
@@ -109,8 +111,10 @@ const MODEL_OPTIONS = {
   // gildan_hoodie.glb (hoodie sub-model): FRONT_PRINT 30x28 cm above the
   // pocket, BACK_PRINT 33x44 cm, both wider than the editor. Standard UVs.
   gildan_hoodie: { rotationY: 0, printFit: 'band', fullPrint: true },
-  // hoodie.glb: front print ~27x25 cm, back ~22x31 cm.
-  hoodie: { rotationY: 0, printFit: 'band' },
+  // hoodie.glb: FRONT_PRINT 25x29 cm, BACK_PRINT 25x31 cm, both cut from the
+  // fabric as exact rectangles with planar UVs, so the artwork fills them
+  // to the edge (where the print-area outline is drawn).
+  hoodie: { rotationY: 0, printFit: 'fit', fullPrint: true },
   // Front print is split around the zipper (merged on load, see
   // mergeSplitPrintPanels) into a wide ~34x27 cm area; back is ~22x31 cm.
   // The zipper meshes (Material429…) stay black whatever the fabric colour.
@@ -121,7 +125,9 @@ const MODEL_OPTIONS = {
   // print is drawn a little nearer the camera to cover it.
   cap: { rotationY: 0, printFit: 'band', fullPrint: true, printLift: 0.004 },
   // tote_main.glb: square-ish front/back print panels, front faces +Z.
-  tote: { rotationY: 0, printFit: 'band' },
+  // outlineLift: the "print area" line sits higher off the print (share of
+  // the print mesh's size, default 0.008), as the bag's fabric bulges over it.
+  tote: { rotationY: 0, printFit: 'band', outlineLift: 0.025 },
   // polo-print.glb: one fabric mesh (buttons included, they take the colour).
   // FRONT_PRINT 27x48 cm with a notch around the button placket, printable on
   // both sides of it; BACK_PRINT 30.5x47.5 cm. Standard UVs.
@@ -951,11 +957,12 @@ function GarmentMesh({
   modelUrl,
   productType,
   onDesignTap,
+  showPrintArea = false,
 }) {
   const { scene } = useGLTF(modelUrl);
 
   const options = MODEL_OPTIONS[productType] ?? {};
-  const { rotationY = 0, fabricMaterial, flipV = false, scale = 1, wrapPrint, wrapCenterU, wrapGapU, printZone = NO_ZONES, fullPrint = false, printLift = 0 } = options;
+  const { rotationY = 0, fabricMaterial, flipV = false, scale = 1, wrapPrint, wrapCenterU, wrapGapU, printZone = NO_ZONES, fullPrint = false, printLift = 0, outlineLift } = options;
 
   const {
     model,
@@ -1095,6 +1102,14 @@ function GarmentMesh({
     return fitScale({ w: Math.max(w, 1e-6), h: Math.max(modelSize.y, 1e-6), d }, aspect) * scale;
   }, [modelSize, wrapDiameter, wrapGapU, rotationY, aspect, scale]);
 
+  // The model now in the scene: the print-area outline is built only then
+  // (on a model built before it was placed it did not show).
+  const [placed, setPlaced] = useState(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPlaced(model);
+  }, [model]);
+
   // Make the real print meshes available to the screen-space projector.
   useLayoutEffect(() => {
     if (printMeshRef) printMeshRef.current = printMesh || null;
@@ -1150,7 +1165,9 @@ function GarmentMesh({
     model.traverse((object) => {
       if (
         !object.isMesh ||
-        !object.material
+        !object.material ||
+        // The print-area outline keeps its own colour.
+        object.userData.printOutline
       ) {
         return;
       }
@@ -1252,7 +1269,138 @@ function GarmentMesh({
       >
         <primitive object={model} />
       </group>
+      {showPrintArea && placed === model && printMesh && <PrintAreaOutline mesh={printMesh} lift={outlineLift} />}
+      {showPrintArea && placed === model && backPrintMesh && <PrintAreaOutline mesh={backPrintMesh} lift={outlineLift} />}
     </group>
+  );
+}
+
+/* =========================================================
+   PRINT AREA OUTLINE
+   The "print area" button: a dashed line along the edge of a print
+   surface (FRONT_PRINT / BACK_PRINT), drawn on the model itself.
+========================================================= */
+
+/**
+ * Edge loops of a mesh in its own space: edges used by one triangle only,
+ * with vertices joined by position (UV seams split them), chained into
+ * loops and lifted a little off the surface so the line sits on the print
+ * rather than inside it. The lift is along the normal turned away from the
+ * model's centre (`center`, in the mesh's space): some models' normals
+ * point inwards.
+ */
+function outlineLoops(geometry, center, liftShare = 0.008) {
+  const pos = geometry.attributes.position;
+  if (!pos) return { loops: [], size: 1 };
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox.getSize(new THREE.Vector3()).length() || 1;
+  const snap = size * 1e-5;
+  const ids = new Map();
+  const idOf = new Int32Array(pos.count);
+  const points = [];
+  const normals = [];
+  const nrm = geometry.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) / snap)},${Math.round(pos.getY(i) / snap)},${Math.round(pos.getZ(i) / snap)}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = points.length;
+      ids.set(key, id);
+      points.push(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+      normals.push(new THREE.Vector3());
+    }
+    idOf[i] = id;
+    if (nrm) normals[id].add(new THREE.Vector3(nrm.getX(i), nrm.getY(i), nrm.getZ(i)));
+  }
+  const index = geometry.index;
+  const tris = index ? index.count : pos.count;
+  const at = (k) => idOf[index ? index.getX(k) : k];
+  const edges = new Map();
+  for (let k = 0; k + 2 < tris; k += 3) {
+    const v = [at(k), at(k + 1), at(k + 2)];
+    for (let e = 0; e < 3; e++) {
+      const a = v[e], b = v[(e + 1) % 3];
+      if (a === b) continue;
+      const key = a < b ? a * 4294967296 + b : b * 4294967296 + a;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  const next = new Map();
+  const link = (a, b) => { if (!next.has(a)) next.set(a, []); next.get(a).push(b); };
+  for (const [key, n] of edges) {
+    if (n !== 1) continue;
+    const a = Math.floor(key / 4294967296), b = key % 4294967296;
+    link(a, b);
+    link(b, a);
+  }
+  const lift = size * liftShare;
+  const out = new THREE.Vector3();
+  const lifted = (id) => {
+    const p = points[id];
+    out.subVectors(p, center);
+    const n = normals[id];
+    if (n.lengthSq() > 0) {
+      n.normalize();
+      if (n.dot(out) < 0) n.negate();
+    } else {
+      n.copy(out).normalize();
+    }
+    return p.clone().addScaledVector(n, lift);
+  };
+  const used = new Set();
+  const loops = [];
+  for (const start of next.keys()) {
+    if (used.has(start)) continue;
+    const loop = [];
+    let prev = -1, cur = start;
+    while (cur !== undefined && !used.has(cur)) {
+      used.add(cur);
+      loop.push(lifted(cur));
+      const options = next.get(cur) ?? [];
+      const step = options.find((o) => o !== prev && !used.has(o));
+      prev = cur;
+      cur = step;
+    }
+    if (loop.length > 2) {
+      loop.push(loop[0].clone());
+      loops.push(loop);
+    }
+  }
+  // Only the zone's outline: small loops are holes or specks inside the
+  // print mesh, not its edge (two-panel zones keep both panels).
+  const length = (l) => l.reduce((sum, p, i) => (i ? sum + p.distanceTo(l[i - 1]) : 0), 0);
+  const lengths = loops.map(length);
+  const longest = Math.max(0, ...lengths);
+  return { loops: loops.filter((_, i) => lengths[i] >= longest * 0.3), size };
+}
+
+function PrintAreaOutline({ mesh, lift }) {
+  const { loops, size } = useMemo(() => {
+    // The whole model's centre, in this mesh's space.
+    let top = mesh;
+    while (top.parent && !top.parent.isScene) top = top.parent;
+    top.updateWorldMatrix(true, true);
+    const center = new THREE.Box3().setFromObject(top).getCenter(new THREE.Vector3());
+    mesh.worldToLocal(center);
+    return outlineLoops(mesh.geometry, center, lift);
+  }, [mesh, lift]);
+  return createPortal(
+    <>
+      {loops.map((pts, i) => (
+        <Line
+          key={i}
+          userData={{ printOutline: true }}
+          points={pts}
+          color="#EF5F79"
+          lineWidth={2}
+          dashed
+          dashSize={size * 0.025}
+          gapSize={size * 0.016}
+          renderOrder={5}
+        />
+      ))}
+    </>,
+    mesh
   );
 }
 
@@ -2072,6 +2220,8 @@ export default function ShirtViewer3D({
   // 3D mode: a tap on the printed design, as { side, x, y } in editor
   // canvas coordinates (see GarmentMesh).
   onDesignTap,
+  // Dashed outline of the print surfaces ("print area" button).
+  showPrintArea = false,
 }) {
   const { t } = useI18n();
   const printMeshRef =
@@ -2199,6 +2349,7 @@ export default function ShirtViewer3D({
               productType
             }
             onDesignTap={interactive ? onDesignTap : undefined}
+            showPrintArea={showPrintArea}
           />
           <ModelReady url={resolvedModelUrl} onReady={setReadyUrl} />
         </Suspense>

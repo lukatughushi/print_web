@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import {
@@ -53,7 +54,7 @@ function ColorChip({ colorKey, onRemove, busy }) {
       {c.name}
       {onRemove && (
         <button type="button" className={s.colorChipX} onClick={onRemove} disabled={busy} aria-label={`წაშლა: ${c.name}`} title="წაშლა">
-          ×
+          <Icon name="x" size="1em" />
         </button>
       )}
     </span>
@@ -251,7 +252,7 @@ function ModelNamesCard({ saved, onSave, busy }) {
       <button type="button" className={s.foldHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className={s.foldTitle}>ქვე-კატეგორიები (მოდელები)</span>
         <span className={s.foldMeta}>{dirty && <span className={s.foldDirty}>შეუნახავი</span>}</span>
-        <span className={`${s.foldChevron} ${open ? s.foldChevronOpen : ''}`} aria-hidden="true">▾</span>
+        <span className={`${s.foldChevron} ${open ? s.foldChevronOpen : ''}`} aria-hidden="true"><Icon name="chevron-down" size="1em" /></span>
       </button>
       {open && (
         <div className={`${s.section} ${s.foldBody}`}>
@@ -351,7 +352,7 @@ function TabCard({ label, product, onSaved, addPaletteColor }) {
           {product.inStock === false && <span className={s.foldOut}>მარაგში არ არის</span>}
           {dirty && <span className={s.foldDirty}>შეუნახავი</span>}
         </span>
-        <span className={`${s.foldChevron} ${open ? s.foldChevronOpen : ''}`} aria-hidden="true">▾</span>
+        <span className={`${s.foldChevron} ${open ? s.foldChevronOpen : ''}`} aria-hidden="true"><Icon name="chevron-down" size="1em" /></span>
       </button>
 
       {open && (
@@ -558,7 +559,7 @@ export default function ConstructorPage() {
         <button type="button" className={s.foldHead} onClick={() => setPaletteOpen((v) => !v)} aria-expanded={paletteOpen}>
           <span className={s.foldTitle}>ფერების პალიტრა</span>
           <span className={s.foldMeta}>{Object.keys(COLORS).length} ფერი</span>
-          <span className={`${s.foldChevron} ${paletteOpen ? s.foldChevronOpen : ''}`} aria-hidden="true">▾</span>
+          <span className={`${s.foldChevron} ${paletteOpen ? s.foldChevronOpen : ''}`} aria-hidden="true"><Icon name="chevron-down" size="1em" /></span>
         </button>
         {paletteOpen && (
           <div className={`${s.section} ${s.foldBody}`}>

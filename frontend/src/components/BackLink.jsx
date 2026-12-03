@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { Link } from 'react-router-dom';
 import s from '../pages/storefront.module.css';
 
@@ -6,10 +7,7 @@ export default function BackLink({ to, children }) {
   return (
     <Link to={to} className={s.back}>
       <span className={s.backIcon} aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M19 12H5" />
-          <path d="M11 6l-6 6 6 6" />
-        </svg>
+        <Icon name="arrow-left" size={16} stroke={2.2} />
       </span>
       <span>{children}</span>
     </Link>

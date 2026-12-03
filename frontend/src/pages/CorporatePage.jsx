@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import api, { getErrorMessage } from '../lib/api';
@@ -98,8 +99,8 @@ function Lightbox({ work, index, onIndex, onClose }) {
         <img src={work.photos[index]} alt={t(work.client)} className={s.lbImg} />
         {count > 1 && (
           <>
-            <button type="button" className={`${s.lbArrow} ${s.lbPrev}`} onClick={() => step(-1)} aria-label={t('წინა')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-            <button type="button" className={`${s.lbArrow} ${s.lbNext}`} onClick={() => step(1)} aria-label={t('შემდეგი')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+            <button type="button" className={`${s.lbArrow} ${s.lbPrev}`} onClick={() => step(-1)} aria-label={t('წინა')}><Icon name="chevron-left" size={24} stroke={2.4} /></button>
+            <button type="button" className={`${s.lbArrow} ${s.lbNext}`} onClick={() => step(1)} aria-label={t('შემდეგი')}><Icon name="chevron-right" size={24} stroke={2.4} /></button>
           </>
         )}
       </div>
@@ -333,7 +334,7 @@ export default function CorporatePage() {
                     const on = designOn(id);
                     return (
                       <button key={id} type="button" className={`${s.zone} ${on ? s.zoneOn : ''}`} onClick={() => pickDesign(id)} aria-pressed={on}>
-                        <span className={s.zoneBox}>{on ? '✓' : ''}</span>{t(label)}
+                        <span className={s.zoneBox}>{on ? <Icon name="check" size="1em" /> : ''}</span>{t(label)}
                       </button>
                     );
                   })}
@@ -355,7 +356,7 @@ export default function CorporatePage() {
             <div className={s.formCard}>
               {sent ? (
                 <div className={s.sent}>
-                  <div className={s.sentIcon}>✓</div>
+                  <div className={s.sentIcon}><Icon name="check" size="1em" /></div>
                   <div className={s.sentTitle}>{t('მოთხოვნა მიღებულია')}</div>
                   <div className={s.sentText}>{t('მოთხოვნის ნომერი')} <b>{sent}</b>. {t('მენეჯერი დაგიკავშირდებათ მალე და გამოგიგზავნით მაკეტს.')}</div>
                   <button type="button" className={s.btnOutline} onClick={reset}>{t('ახალი მოთხოვნა')}</button>
@@ -371,9 +372,9 @@ export default function CorporatePage() {
                   <input className={s.input} placeholder={t('ტელეფონი ან ელფოსტა')} value={form.contact} onChange={set('contact')} aria-label={t('ტელეფონი ან ელფოსტა')} />
                   <textarea className={s.textarea} rows={3} placeholder={t('კომენტარი — ფერები, ზომები, ვადა…')} value={form.comment} onChange={set('comment')} aria-label={t('კომენტარი')} />
                   <label className={s.file}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EF5F7A" strokeWidth="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+                    <Icon name="upload" size={20} style={{ color: '#EF5F7A' }} />
                     <span className={s.fileName}>{logo ? logo.name : t('ატვირთე ლოგო (PDF, PNG, JPG)')}</span>
-                    {logo && <button type="button" className={s.fileClear} onClick={(e) => { e.preventDefault(); setLogo(null); }} aria-label={t('ფაილის მოხსნა')}>✕</button>}
+                    {logo && <button type="button" className={s.fileClear} onClick={(e) => { e.preventDefault(); setLogo(null); }} aria-label={t('ფაილის მოხსნა')}><Icon name="x" size="1em" /></button>}
                     <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={pickLogo} hidden />
                   </label>
                   {error && <div className={s.error}>{error}</div>}

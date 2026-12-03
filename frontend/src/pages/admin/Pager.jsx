@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { PAGE_SIZES } from './useServerList';
 import s from './Admin.module.css';
 
@@ -50,7 +51,7 @@ export default function Pager({ page, pageSize, total, onPage, onPageSize }) {
       </div>
       {pages > 1 && (
         <div className={s.pagerBtns}>
-          <button type="button" className={s.iconBtn} disabled={page <= 1} onClick={() => go(page - 1)} aria-label="წინა გვერდი">←</button>
+          <button type="button" className={s.iconBtn} disabled={page <= 1} onClick={() => go(page - 1)} aria-label="წინა გვერდი"><Icon name="arrow-left" size="1em" /></button>
           {pageList(page, pages).map((n) => (typeof n === 'string'
             ? <span key={n} className={s.pagerGap}>…</span>
             : (
@@ -64,7 +65,7 @@ export default function Pager({ page, pageSize, total, onPage, onPageSize }) {
                 {n}
               </button>
             )))}
-          <button type="button" className={s.iconBtn} disabled={page >= pages} onClick={() => go(page + 1)} aria-label="შემდეგი გვერდი">→</button>
+          <button type="button" className={s.iconBtn} disabled={page >= pages} onClick={() => go(page + 1)} aria-label="შემდეგი გვერდი"><Icon name="arrow-right" size="1em" /></button>
         </div>
       )}
     </nav>

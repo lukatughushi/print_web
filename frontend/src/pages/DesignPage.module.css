@@ -365,45 +365,57 @@
   color: var(--coral);
 }
 
-/* Front / back / 3D thumbnails */
-
+/* Front / back / 3D views and the print-area toggle: one quiet row of
+   small pill buttons, icon and label side by side. */
 .thumbs {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .thumb {
-  width: 120px;
-  height: 104px;
-  display: flex;
-  flex-direction: column;
+  height: 40px;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 16px;
+  gap: 7px;
+  padding: 0 14px 0 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: var(--bg-f1e7df);
   color: var(--tx-5a6b7e);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
 }
 
+.thumb:hover { color: var(--tx-16283f); }
+
 .thumbIcon {
-  height: 66px;
   display: grid;
   place-items: center;
 }
 
 .thumbIcon svg {
-  width: 40px;
-  height: 40px;
+  width: 20px;
+  height: 20px;
 }
 
-.thumbOn {
-  border-color: var(--bd-16283f);
-  color: var(--tx-16283f);
-  font-weight: 700;
+.thumbOn,
+.thumbOn:hover {
+  border-color: #EF5F79;
+  background: #EF5F79;
+  color: #fff;
+  font-weight: 600;
+}
+
+.thumbSep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: currentColor;
+  opacity: .15;
 }
 
 /* ── Right column ──────────────────────────────────────── */
@@ -1534,8 +1546,8 @@
 }
 
 .mViews button.mViewOn {
-  background: var(--m-seg-on);
-  color: var(--m-seg-on-fg) !important;
+  background: #EF5F79;
+  color: #fff !important;
 }
 
 /* Tool sheet */

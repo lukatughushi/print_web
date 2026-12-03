@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { useRef, useState } from 'react';
 import api from '../../lib/api';
 import {
@@ -121,7 +122,7 @@ function ProductForm({ product, onClose, onSaved }) {
       <form className={s.drawer} onSubmit={submit} role="dialog" aria-label="პროდუქტი">
         <div className={s.drawerHead}>
           <h2 className={s.drawerTitle}>{product ? 'პროდუქტის რედაქტირება' : 'ახალი პროდუქტი'}</h2>
-          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="დახურვა">✕</button>
+          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="დახურვა"><Icon name="x" size="1em" /></button>
         </div>
 
         <div className={s.drawerBody}>

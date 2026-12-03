@@ -1,3 +1,4 @@
+import { Icon } from '../../lib/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../lib/api';
@@ -49,7 +50,7 @@ function QuoteDrawer({ quote, onClose, onSaved }) {
             <h2 className={s.drawerTitle}>{quote.number}</h2>
             <div className={s.muted} style={{ fontSize: 12.5 }}>{shortDate(quote.createdAt, true)}</div>
           </div>
-          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="დახურვა">✕</button>
+          <button type="button" className={s.iconBtn} onClick={onClose} aria-label="დახურვა"><Icon name="x" size="1em" /></button>
         </div>
         <div className={s.drawerBody}>
           {error && <div className={s.error}>{error}</div>}

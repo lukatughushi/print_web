@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
@@ -122,9 +123,7 @@ function Toggle({ on, label, onChange }) {
 
 function SearchIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8F9C" strokeWidth="2" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
-    </svg>
+    <Icon name="search" size={16} style={{ color: '#8A8F9C' }} />
   );
 }
 
@@ -267,7 +266,7 @@ export default function ShopPage() {
                 aria-pressed={on}
                 onClick={() => toggle('cat', c.code)}
               >
-                {on && <span className={s.catCheck} aria-hidden="true">✓</span>}
+                {on && <span className={s.catCheck} aria-hidden="true"><Icon name="check" size="1em" /></span>}
                 {t(c.label)}
               </button>
             );
@@ -282,7 +281,7 @@ export default function ShopPage() {
               <span className={s.asideTitle}>{t('ფილტრები')}</span>
               <div className={s.asideActions}>
                 {chips.length > 0 && <button type="button" className={s.clearBtn} onClick={clearAll}>{t('გასუფთავება')}</button>}
-                <button type="button" className={s.closeBtn} onClick={() => setDrawerOpen(false)} aria-label={t('დახურვა')}>×</button>
+                <button type="button" className={s.closeBtn} onClick={() => setDrawerOpen(false)} aria-label={t('დახურვა')}><Icon name="x" size="1em" /></button>
               </div>
             </div>
 
@@ -292,7 +291,7 @@ export default function ShopPage() {
                 const on = f.cat.includes(c.code);
                 return (
                   <button key={c.code} type="button" className={s.checkRow} onClick={() => toggle('cat', c.code)} aria-pressed={on}>
-                    <span className={`${s.box} ${on ? s.boxOn : ''}`}>{on ? '✓' : ''}</span>
+                    <span className={`${s.box} ${on ? s.boxOn : ''}`}>{on ? <Icon name="check" size="1em" /> : ''}</span>
                     <span className={s.checkLabel}>{t(c.label)}</span>
                   </button>
                 );
@@ -384,7 +383,7 @@ export default function ShopPage() {
                 />
               </label>
               <button type="button" className={s.filterBtn} onClick={() => setDrawerOpen(true)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+                <Icon name="adjustments-horizontal" size={16} />
                 {t('ფილტრები')}
                 {chips.length > 0 && <span className={s.filterCount}>{chips.length}</span>}
               </button>
@@ -400,7 +399,7 @@ export default function ShopPage() {
               <div className={s.chips}>
                 {chips.map((c) => (
                   <button key={c.key} type="button" className={s.chip} onClick={c.clear}>
-                    {t(c.label)}<span aria-hidden="true">×</span>
+                    {t(c.label)}<span aria-hidden="true"><Icon name="x" size="1em" /></span>
                   </button>
                 ))}
               </div>
@@ -436,7 +435,7 @@ export default function ShopPage() {
 
             {pageCount > 1 && (
               <nav className={s.pager} aria-label={t('გვერდები')}>
-                <button type="button" className={s.pageArrow} onClick={() => goPage(page - 1)} disabled={page === 1} aria-label={t('წინა გვერდი')}>←</button>
+                <button type="button" className={s.pageArrow} onClick={() => goPage(page - 1)} disabled={page === 1} aria-label={t('წინა გვერდი')}><Icon name="arrow-left" size="1em" /></button>
                 {pageList(page, pageCount).map((n) => (typeof n === 'string'
                   ? <span key={n} className={s.pageGap}>…</span>
                   : (
@@ -450,7 +449,7 @@ export default function ShopPage() {
                       {n}
                     </button>
                   )))}
-                <button type="button" className={s.pageArrow} onClick={() => goPage(page + 1)} disabled={page === pageCount} aria-label={t('შემდეგი გვერდი')}>→</button>
+                <button type="button" className={s.pageArrow} onClick={() => goPage(page + 1)} disabled={page === pageCount} aria-label={t('შემდეგი გვერდი')}><Icon name="arrow-right" size="1em" /></button>
               </nav>
             )}
           </div>

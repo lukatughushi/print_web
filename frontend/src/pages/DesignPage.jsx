@@ -45,6 +45,7 @@ import manGreen from '../assets/mans_tshirts/man_green.png';
 import { useI18n } from '../i18n/i18n-context';
 import { SUB_MODELS, subModelName } from '../lib/constructorModels';
 import { ProductIcon } from '../lib/productIcons';
+import { Icon as TIcon } from '../lib/icons';
 
 const TSHIRT_IMAGES = {
   white: manWhite,
@@ -266,88 +267,27 @@ const fontLabel = (family) =>
 
 const SIZES = ['S', 'M', 'L', 'XL', '2XL'];
 
-/* ── Icons (stroke icons from the constructor design) ───── */
-
-function Icon({ d, size = 18, width = 1.7, children }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={width}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {d && <path d={d} />}
-      {children}
-    </svg>
-  );
-}
-
-const SHIRT_PATH =
-  'M8 3 4 5 2 9l3 2 1-1v11h12V10l1 1 3-2-2-4-4-2c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z';
+/* ── Icons (Tabler, lib/icons) ───────────────────────────── */
 
 const ICONS = {
   product: <ProductIcon id="tshirt" size={22} />,
-  color: (
-    <Icon size={22} width={1.6}>
-      <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z" />
-      <circle cx="7.5" cy="11" r="1.2" />
-      <circle cx="10.5" cy="7" r="1.2" />
-      <circle cx="15.5" cy="8" r="1.2" />
-    </Icon>
-  ),
-  text: <Icon d="M5 7V5h14v2M12 5v14M9 19h6" size={22} width={1.6} />,
-  image: (
-    <Icon size={22} width={1.6}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <circle cx="9" cy="10" r="2" />
-      <path d="m21 16-5-5-9 9" />
-    </Icon>
-  ),
-  layers: (
-    <Icon size={16} width={1.8}>
-      <path d="m12 3 9 5-9 5-9-5 9-5z" />
-      <path d="m3 13 9 5 9-5" />
-    </Icon>
-  ),
-  eye: (
-    <Icon size={16} width={1.8}>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-      <circle cx="12" cy="12" r="3" />
-    </Icon>
-  ),
-  eyeOff: (
-    <Icon size={16} width={1.8}>
-      <path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1" />
-      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-    </Icon>
-  ),
-  up: <Icon d="m6 15 6-6 6 6" size={14} width={2} />,
-  down: <Icon d="m6 9 6 6 6-6" size={14} width={2} />,
-  trash: <Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} width={1.8} />,
-  undo: <Icon d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" width={1.8} />,
-  redo: <Icon d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" width={1.8} />,
-  rotate: <Icon d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" size={15} width={1.8} />,
-  upload: <Icon d="M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" size={20} width={1.8} />,
-  cart: (
-    <Icon size={17} width={1.8}>
-      <path d="M3 4h2l2.4 11h11l2-8H6.2" />
-      <circle cx="9" cy="20" r="1" />
-      <circle cx="17" cy="20" r="1" />
-    </Icon>
-  ),
-  front: <Icon d={SHIRT_PATH} size={16} />,
-  back: (
-    <Icon
-      d="M8 3 4 5 2 9l3 2 1-1v11h12V10l1 1 3-2-2-4-4-2c-1 .8-2.4 1.2-4 1.2S9 3.8 8 3z"
-      size={16}
-    />
-  ),
-  cube: <Icon d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3zM4 7.5 12 12l8-4.5M12 12v9" size={16} />,
+  color: <TIcon name="palette" size={22} stroke={1.8} />,
+  text: <TIcon name="typography" size={22} stroke={1.8} />,
+  image: <TIcon name="photo" size={22} stroke={1.8} />,
+  layers: <TIcon name="stack-2" size={16} />,
+  eye: <TIcon name="eye" size={16} />,
+  eyeOff: <TIcon name="eye-off" size={16} />,
+  up: <TIcon name="chevron-up" size={14} />,
+  down: <TIcon name="chevron-down" size={14} />,
+  trash: <TIcon name="trash" size={16} />,
+  undo: <TIcon name="arrow-back-up" size={18} />,
+  redo: <TIcon name="arrow-forward-up" size={18} />,
+  rotate: <TIcon name="rotate-clockwise" size={15} />,
+  upload: <TIcon name="upload" size={20} />,
+  cart: <TIcon name="shopping-cart" size={17} />,
+  front: <TIcon name="shirt" size={16} />,
+  back: <TIcon name="shirt" size={16} />,
+  cube: <TIcon name="cube" size={16} />,
 };
 
 const formatPrice = (value) => `${Number(value).toFixed(2)} ₾`;
@@ -375,17 +315,17 @@ function useMediaQuery(query) {
 const M_TABS = ['design', 'layers', 'order'];
 
 const MORE_ICONS = {
-  heart: <Icon d="M12 20s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9.3 5c-2.3 4.6-9.3 9-9.3 9z" size={22} width={1.8} />,
-  brush: <Icon d="M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2L14 4zM4 20l3-3" size={20} width={1.8} />,
-  chevronDown: <Icon d="m6 9 6 6 6-6" size={20} width={2} />,
-  chevronUp: <Icon d="m6 15 6-6 6 6" size={20} width={2} />,
-  minus: <Icon d="M5 12h14" size={18} width={2} />,
-  plus: <Icon d="M12 5v14M5 12h14" size={18} width={2} />,
-  bookmark: <Icon d="M6 3h12v18l-6-4-6 4V3z" size={18} width={1.8} />,
-  truck: <Icon d="M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01" size={18} width={1.8} />,
-  arrowLeft: <Icon d="M19 12H5m6-6-6 6 6 6" size={20} width={2} />,
-  arrowRight: <Icon d="M5 12h14m-6-6 6 6-6 6" size={20} width={2} />,
-  check: <Icon d="m5 12 5 5 9-10" size={20} width={2.2} />,
+  heart: <TIcon name="heart" size={22} />,
+  brush: <TIcon name="brush" size={20} />,
+  chevronDown: <TIcon name="chevron-down" size={20} />,
+  chevronUp: <TIcon name="chevron-up" size={20} />,
+  minus: <TIcon name="minus" size={18} />,
+  plus: <TIcon name="plus" size={18} />,
+  bookmark: <TIcon name="bookmark" size={18} />,
+  truck: <TIcon name="truck" size={18} />,
+  arrowLeft: <TIcon name="arrow-left" size={20} />,
+  arrowRight: <TIcon name="arrow-right" size={20} />,
+  check: <TIcon name="check" size={20} stroke={2.2} />,
 };
 
 const CANVAS_WIDTH = EDITOR_W;
@@ -1233,6 +1173,10 @@ export default function DesignPage() {
         b: padStep((frameSize.h - printRect.top - printRect.height) / overlayScale.y),
       }
     : { l: 0, t: 0, r: 0, b: 0 };
+
+  // "Print area" button: a dashed frame round the printable area.
+  const [showArea, setShowArea] =
+    useState(false);
 
   // Clean printable rectangle per side (editor coordinates) reported by
   // the 3D viewer; artwork outside it is not printed.
@@ -2866,8 +2810,10 @@ export default function DesignPage() {
   // Which preview is showing: front, back or the free-turning 3D model.
   const activeView = is3D ? (is3DMode ? '3d' : view3d) : side;
   const showView = (v) => {
+    // 3D is a switch: a second press turns it off and the model goes back
+    // to its front.
     if (v === '3d') {
-      if (!is3DMode) toggle3DMode();
+      toggle3DMode();
       return;
     }
     if (is3D) {
@@ -3579,6 +3525,16 @@ export default function DesignPage() {
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={showArea}
+            aria-label={t('საბეჭდი არე')}
+            title={t('საბეჭდი არე')}
+            className={showArea ? s.mViewOn : ''}
+            onClick={() => setShowArea((v) => !v)}
+          >
+            <TIcon name="border-corners" size={18} />
+          </button>
         </div>
       )}
 
@@ -3601,6 +3557,7 @@ export default function DesignPage() {
                   printSide={editSide}
                   onUnavailable={() => setGlFailed(true)}
                   onDesignTap={handleDesignTap}
+                  showPrintArea={showArea}
                 />
               ) : (
                 <img
@@ -3659,6 +3616,25 @@ export default function DesignPage() {
                 }}
               >
                 <Layer x={overlayPad.l} y={overlayPad.t}>
+                  {showArea && !is3D && (() => {
+                    // Flat products: the whole print area (3D draws its own frame below).
+                    const a = { x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+                    // The editor is shown scaled; keep the line ~2 px and the dashes even on screen.
+                    const px = 1 / (Math.min(overlayScale.x, overlayScale.y) || 1);
+                    return (
+                      <Rect
+                        x={a.x}
+                        y={a.y}
+                        width={a.width}
+                        height={a.height}
+                        stroke="#EF5F79"
+                        strokeWidth={2 * px}
+                        dash={[7 * px, 5 * px]}
+                        cornerRadius={4 * px}
+                        listening={false}
+                      />
+                    );
+                  })()}
                   {stack
                     .filter(({ node }) => node.visible !== false)
                     .map(({ kind, node }) =>
@@ -3930,12 +3906,12 @@ export default function DesignPage() {
               <div className={s.contextBar}>
                 <button type="button" className={s.ctxPill} title={t('შრიფტის შეცვლა')} onClick={cycleFont}>
                   {fontLabel(selectedText.fontFamily ?? 'Arial')}
-                  <Icon d="m6 9 6 6 6-6" size={12} width={2.4} />
+                  <TIcon name="chevron-down" size={12} stroke={2.4} />
                 </button>
                 <span className={s.ctxSep} />
-                <button type="button" className={s.ctxBtn} aria-label={t('შემცირება')} onClick={() => changeFontSize(-2)}>−</button>
+                <button type="button" className={s.ctxBtn} aria-label={t('შემცირება')} onClick={() => changeFontSize(-2)}><TIcon name="minus" size={14} /></button>
                 <span className={s.ctxValue}>{fontSizeNow}</span>
-                <button type="button" className={s.ctxBtn} aria-label={t('გაზრდა')} onClick={() => changeFontSize(2)}>+</button>
+                <button type="button" className={s.ctxBtn} aria-label={t('გაზრდა')} onClick={() => changeFontSize(2)}><TIcon name="plus" size={14} /></button>
                 <span className={s.ctxSep} />
                 <button
                   type="button"
@@ -4010,6 +3986,17 @@ export default function DesignPage() {
                   <span>{label}</span>
                 </button>
               ))}
+              <span className={s.thumbSep} aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={showArea}
+                className={`${s.thumb} ${showArea ? s.thumbOn : ''}`}
+                onClick={() => setShowArea((v) => !v)}
+                title={t('საბეჭდი არე')}
+              >
+                <span className={s.thumbIcon}><TIcon name="border-corners" size={20} /></span>
+                <span>{t('საბეჭდი არე')}</span>
+              </button>
             </div>
           </div>
 

@@ -1,3 +1,4 @@
+import { Icon } from '../lib/icons';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
@@ -142,9 +143,9 @@ export default function ProductDetailPage() {
 
             <div className={s.fieldLabel}>{t('რაოდენობა')}</div>
             <div className={`${s.qty}`} style={{ marginBottom: 28 }}>
-              <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t('კლება')}>−</button>
+              <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t('კლება')}><Icon name="minus" size={14} /></button>
               <span>{qty}</span>
-              <button type="button" onClick={() => setQty((q) => q + 1)} aria-label={t('მატება')}>+</button>
+              <button type="button" onClick={() => setQty((q) => q + 1)} aria-label={t('მატება')}><Icon name="plus" size={14} /></button>
             </div>
 
             <div className={s.actions}>
