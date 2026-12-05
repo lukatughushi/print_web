@@ -1,6 +1,16 @@
 /* Clothing rack in the home hero (see HeroRack.jsx). */
 .stage { position: relative; }
-.canvas { position: absolute; inset: 0; transition: opacity .35s ease, filter .35s ease; }
+/* The canvas spans the whole screen width (the hero clips it), so garments
+   slide in from the screen edge rather than appearing mid-page. */
+.canvas {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  transition: opacity .35s ease, filter .35s ease;
+}
 /* A garment was picked: the rack fades as the constructor opens. */
 .leaving .canvas { opacity: 0; filter: blur(6px); }
 

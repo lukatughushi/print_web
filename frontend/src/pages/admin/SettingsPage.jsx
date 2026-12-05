@@ -17,6 +17,7 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [seasonBusy, setSeasonBusy] = useState(false);
 
   useEffect(() => {
     api.get('/api/settings')
@@ -40,6 +41,27 @@ export default function SettingsPage() {
   };
 
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+
+  // New Year mode saves on its own, at once; other unsaved edits stay as they are.
+  const festive = (saved?.seasonMode ?? form.seasonMode) === 'newyear';
+  const toggleSeason = async () => {
+    const seasonMode = festive ? 'normal' : 'newyear';
+    setSeasonBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const { data } = await api.patch('/api/settings', { seasonMode });
+      setForm((f) => ({ ...f, seasonMode: data.seasonMode }));
+      setSaved((v) => ({ ...v, seasonMode: data.seasonMode }));
+      setNotice(data.seasonMode === 'newyear'
+        ? 'საახალწლო რეჟიმი ჩართულია — სტუმრები მას გვერდის გახსნისას დაინახავენ.'
+        : 'საახალწლო რეჟიმი გამორთულია.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'შენახვა ვერ მოხერხდა'));
+    } finally {
+      setSeasonBusy(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -75,6 +97,25 @@ export default function SettingsPage() {
 
       {error && <div className={s.error}>{error}</div>}
       {notice && <div className={s.success}>{notice}</div>}
+
+      <div className={`${s.card} ${s.section}`}>
+        <h2 className={s.sectionTitle}>🎄 საახალწლო რეჟიმი</h2>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={festive}
+          className={s.switchLabel}
+          style={{ border: 0, background: 'none', padding: 0, font: 'inherit', alignSelf: 'flex-start' }}
+          onClick={toggleSeason}
+          disabled={seasonBusy}
+        >
+          <span className={`${s.switch} ${festive ? s.switchOn : ''}`} />
+          {seasonBusy ? 'ინახება…' : festive ? 'ჩართულია' : 'გამორთულია'}
+        </button>
+        <p className={s.hint} style={{ margin: 0 }}>
+          ჩართვისას საიტზე თოვს (ფიფქების დაჭერა და გადატანაც შეიძლება), მთავარი გვერდის საკიდს ნათურების გირლიანდა აქვს შემოხვეული, ღილაკებს თოვლი ადევთ, ბარათებზე ელფები სხედან. ინახება მაშინვე — „შენახვა“ არ სჭირდება.
+        </p>
+      </div>
 
       <div className={`${s.card} ${s.section}`}>
         <h2 className={s.sectionTitle}>ანონსის ზოლი</h2>

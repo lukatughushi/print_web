@@ -8,6 +8,7 @@ import FavoritesSync from './components/FavoritesSync';
 import ScrollToTop from './components/ScrollToTop';
 import Toast from './components/Toast';
 import ChatButton from './components/ChatButton';
+import Snowfall from './components/Snowfall';
 import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
@@ -63,16 +64,19 @@ function usePrefetchDesignPage() {
 // Colours and categories set in admin live in the settings; load them once
 // so every page (swatches, shop, constructor, admin) knows them.
 function useCustomColors() {
-  const [, setLoaded] = useState(false);
+  const [season, setSeason] = useState('normal');
   useEffect(() => {
     api.get('/api/settings')
       .then((r) => {
         registerColors(r.data?.customColors);
         registerCategories(r.data?.categories, { en, ru });
-        setLoaded(true);
+        setSeason(r.data?.seasonMode || 'normal');
       })
       .catch(() => {});
   }, []);
+  // Snow on the buttons (index.css .snowcap) follows the same switch.
+  useEffect(() => { document.documentElement.dataset.season = season; }, [season]);
+  return season;
 }
 
 function PageLoading() {
@@ -85,7 +89,7 @@ function AppContent() {
   // Only signed-in admins get the panel; everyone else sees the normal site.
   const isAdmin = pathname.startsWith('/admin') && user?.role === 'admin';
   usePrefetchDesignPage();
-  useCustomColors();
+  const season = useCustomColors();
 
   return (
     <>
@@ -93,6 +97,7 @@ function AppContent() {
       {!isAdmin && <Navbar />}
       <Toast />
       <ChatButton />
+      {season === 'newyear' && !pathname.startsWith('/admin') && !pathname.startsWith('/design') && <Snowfall />}
       <FavoritesSync />
       <ScrollToTop />
       <Suspense fallback={<PageLoading />}>

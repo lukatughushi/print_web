@@ -8,6 +8,7 @@ import SiteFooter from '../components/SiteFooter';
 import s from './HomePage.module.css';
 
 import HeroRack from '../components/HeroRack';
+import Elf from '../components/Elf';
 import { tileImage, tileLabel, tilesFrom } from '../lib/homeTiles';
 import corpRoofing from '../assets/corp/roofing-2.webp';
 import corpSushi from '../assets/corp/sushi.webp';
@@ -36,6 +37,8 @@ const DEFAULT_SETTINGS = {
 // Starting price shown on the hero chip (a printed T-shirt).
 const HERO_FROM_PRICE = 29;
 
+// Leg classes for the hero elves (they kick while they sit).
+const legs = { legL: s.elfLegL, legR: s.elfLegR };
 
 const TICKER = ['მაისური', 'ჰუდი', 'პოლო', 'ბომბერი', 'ჩანთა', 'კეპი', 'ჭიქა', 'DTF ბეჭდვა', '1 ცალიდან', 'მიწოდება 3 დღეში'];
 
@@ -128,10 +131,10 @@ export default function HomePage() {
           <HeroRack className={s.heroRack} label={t('მაისურები')} />
           <div className={s.heroFoot}>
             <div className={s.heroCtas}>
-              <button type="button" className={`${s.btn} ${s.btnPink} ${s.btnLg}`} onClick={goDesign}>
+              <button type="button" className={`snowcap ${s.btn} ${s.btnPink} ${s.btnLg}`} onClick={goDesign}>
                 {settings.heroCtaText ? st('heroCtaText') : t('შექმენი დიზაინი')}
               </button>
-              <Link to="/shop" className={`${s.btn} ${s.btnOutline} ${s.btnLg}`}>{t('მზა პროდუქცია')}</Link>
+              <Link to="/shop" className={`snowcap ${s.btn} ${s.btnOutline} ${s.btnLg}`}>{t('მზა პროდუქცია')}</Link>
             </div>
             <div className={s.proof}>
               <div className={s.avatars}>
@@ -149,10 +152,15 @@ export default function HomePage() {
             </div>
             <div className={s.heroChips}>
               <div className={s.chip}>
+                {/* New Year mode: two elves sit on each card and rock it. */}
+                <Elf className={`${s.elf} ${s.elfA}`} legClass={legs} />
+                <Elf className={`${s.elf} ${s.elfB}`} legClass={legs} hat="#E2496A" coat="#2FA36B" flip />
                 <span className={s.chipIcon}><Icon name="check" size="1em" /></span>
                 <div><div className={s.chipTitle}>{t('მზადდება 2 სამუშაო დღეში')}</div><div className={s.chipSub}>{t('მიწოდება მესამე დღეს')}</div></div>
               </div>
-              <div className={`${s.chip} ${s.chipB}`}>
+              <div className={s.chip}>
+                <Elf className={`${s.elf} ${s.elfA}`} legClass={legs} hat="#E2496A" coat="#3A6FD8" />
+                <Elf className={`${s.elf} ${s.elfB}`} legClass={legs} flip />
                 <span className={s.chipIcon}>₾</span>
                 <div><div className={s.chipTitle}>{t('{price}-დან', { price: money(HERO_FROM_PRICE) })}</div><div className={s.chipSub}>{t('საფასური ბეჭდვით')}</div></div>
               </div>
@@ -218,7 +226,7 @@ export default function HomePage() {
               <span className={s.kicker}>{t('როგორ მუშაობს')}</span>
               <h2 className={s.h2}>{t('სამი ნაბიჯი შენს პროდუქტამდე')}</h2>
               <p className={s.muted}>{t('შექმენი შენი დიზაინი, გადაიხადე საფასური და მიიღე პროდუქტი სასურველ მისამართზე. ყველაფერი ერთ სივრცეში — გამოიყენე ჩვენი კონსტრუქტორი.')}</p>
-              <button type="button" className={`${s.btn} ${s.btnNavy}`} onClick={goDesign}>{t('გახსენი კონსტრუქტორი')}</button>
+              <button type="button" className={`snowcap ${s.btn} ${s.btnNavy}`} onClick={goDesign}>{t('გახსენი კონსტრუქტორი')}</button>
             </div>
             <ol className={s.stepList}>
               {STEPS.map((st, i) => (
@@ -260,8 +268,8 @@ export default function HomePage() {
               <h2 className={s.h2}>{t('ფორმა შენი გუნდისთვის — საბითუმო შეთავაზება 10 ცალიდან')}</h2>
               <p className={s.corpText}>{t('Modern Roofing, Sushi Icons, Ratto Bistro და კიდევ ათობით კომპანიამ უკვე გამოსცადა ჩვენი მომსახურება.')}</p>
               <div className={s.corpBtns}>
-                <Link to="/corporate#quote" className={`${s.btn} ${s.btnPink}`}>{t('გამოთვალე ფასი')}</Link>
-                <Link to="/corporate#work" className={`${s.btn} ${s.btnOutline}`}>{t('ნამუშევრები')}</Link>
+                <Link to="/corporate#quote" className={`snowcap ${s.btn} ${s.btnPink}`}>{t('გამოთვალე ფასი')}</Link>
+                <Link to="/corporate#work" className={`snowcap ${s.btn} ${s.btnOutline}`}>{t('ნამუშევრები')}</Link>
               </div>
             </div>
             <div className={s.corpMosaic}>
@@ -288,7 +296,7 @@ export default function HomePage() {
           <div className={s.final}>
             <h2 className={s.finalTitle}>{t('მზად ხარ? შექმენი პირველი დიზაინი 2 წუთში.')}</h2>
             <p className={s.finalText}>{t('რეგისტრაცია არ არის საჭირო. ნახე, როგორ გამოიყურება, ვიდრე შეუკვეთავ.')}</p>
-            <button type="button" className={`${s.btn} ${s.btnNavy} ${s.btnXl}`} onClick={goDesign}>{t('დაიწყე ახლა')}</button>
+            <button type="button" className={`snowcap ${s.btn} ${s.btnNavy} ${s.btnXl}`} onClick={goDesign}>{t('დაიწყე ახლა')}</button>
           </div>
         </section>
       </main>

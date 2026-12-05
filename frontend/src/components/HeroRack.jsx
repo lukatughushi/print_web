@@ -10,7 +10,9 @@ import s from './HeroRack.module.css';
 // they arrive, however long the backend takes to wake. If the request fails the
 // garments hang without designs rather than showing anything out of date.
 function currentDesigns() {
-  return api.get('/api/settings').then((r) => r.data?.heroRack ?? []).catch(() => []);
+  return api.get('/api/settings')
+    .then((r) => ({ designs: r.data?.heroRack ?? [], festive: r.data?.seasonMode === 'newyear' }))
+    .catch(() => ({ designs: [], festive: false }));
 }
 // Designs cached by an earlier version of the site.
 try { localStorage.removeItem('heroRack'); } catch { /* storage off */ }
@@ -45,11 +47,12 @@ export default function HeroRack({ className, label }) {
       Promise.all([
         import('../lib/rackHero'),
         currentDesigns(),
-      ]).then(([{ mountRack }, designs]) => {
+      ]).then(([{ mountRack }, { designs, festive }]) => {
         if (dead) return;
         cleanup = mountRack(el, {
           items: rackItems(designs.map((d) => ({ ...d, url: assetUrl(`/api/files/${d.image}`) }))),
           minWait: 1,
+          festive,
           onReady: (done, total) => setProgress(done / total),
           onEnter: () => {
             setEntering(true);

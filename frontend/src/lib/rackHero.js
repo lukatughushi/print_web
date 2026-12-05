@@ -41,7 +41,7 @@ const HEM = 1.7;
 const STAGGER = 0.2;
 const L = (a, b, k) => a + (b - a) * k;
 
-export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, onPick = null, minWait = 0 }) {
+export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, onPick = null, minWait = 0, festive = false }) {
   let dead = false;
 
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -122,10 +122,13 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
     if (!w || !h) return;
     r.setSize(w, h, false);
     const aspect = w / h;
+    // The canvas may run wider than its box (to the screen edges, so
+    // garments slide in from there); the rack is sized to fit the box.
+    const frameW = Math.min(w, el.parentElement?.clientWidth || w);
     const n = slots.length;
     rod.scale.y = SPACING * (n - 1) + 1.1;
     const needW = rod.scale.y + 1.3;
-    const visH = Math.max(MIN_H, Math.min(MAX_H, needW / aspect));
+    const visH = Math.max(MIN_H, Math.min(MAX_H, needW / (frameW / h)));
     visW = visH * aspect;
     pan = Math.max(0, (needW - visW) / 2);
     cam.left = -visW / 2;
@@ -139,6 +142,9 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
   layout();
   const ro = new ResizeObserver(layout);
   ro.observe(el);
+
+  // New Year mode: a string of lights wound around the rod.
+  const garland = festive ? addGarland(scene, SPACING * (slots.length - 1) + 1.1) : null;
 
   // Fabric takes the garment colour, ribs a shade darker, buttons/zips stay dark.
   const tint = (s, hex) => {
@@ -403,6 +409,7 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
     prev = nowMs;
     clock += dt;
     const t = clock;
+    garland?.update(t);
     const kh = 1 - Math.pow(0.025, dt);
     const n = slots.length;
 
@@ -552,7 +559,91 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
       o.geometry?.dispose();
       (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m?.dispose());
     });
+    garland?.dispose();
     r.dispose();
     r.domElement.remove();
+  };
+}
+
+// Bulb colours of the New Year garland: warm white, red, gold, green, blue.
+const BULB_COLORS = [0xfff1c9, 0xff3b4e, 0xffc53d, 0x3ddc84, 0x4aa8ff];
+
+/**
+ * A string of lights wound around the rod (length `len`, centred at x = 0):
+ * a dark wire in a loose spiral, bulbs on its front turns and a soft glow
+ * behind each. update(t) makes them twinkle; dispose() frees the glow texture.
+ */
+function addGarland(scene, len) {
+  const group = new T.Group();
+  const R0 = 0.034, PITCH = 0.36;
+  const turns = len / PITCH;
+  const pts = [];
+  const steps = Math.ceil(turns * 24);
+  for (let i = 0; i <= steps; i++) {
+    const x = -len / 2 + (len * i) / steps;
+    const a = (2 * Math.PI * (x + len / 2)) / PITCH;
+    pts.push(new T.Vector3(x, ROD_Y + R0 * Math.cos(a), R0 * Math.sin(a)));
+  }
+  const wire = new T.Mesh(
+    new T.TubeGeometry(new T.CatmullRomCurve3(pts), steps, 0.0045, 6, false),
+    new T.MeshStandardMaterial({ color: 0x1f3b2a, roughness: 0.6 }),
+  );
+  group.add(wire);
+
+  // Soft round glow, drawn once.
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const glowTex = new T.CanvasTexture(c);
+
+  const bulbGeo = new T.SphereGeometry(0.017, 12, 10);
+  bulbGeo.scale(1, 1.35, 1);
+  const bulbs = [];
+  // Two bulbs per turn, both on the side facing the viewer.
+  for (let k = 0; k < turns * 2; k++) {
+    const a = Math.PI / 4 + (k % 2) * (Math.PI / 2) + Math.floor(k / 2) * 2 * Math.PI;
+    const x = -len / 2 + (a * PITCH) / (2 * Math.PI);
+    if (x > len / 2 - 0.03) break;
+    const base = new T.Color(BULB_COLORS[k % BULB_COLORS.length]);
+    const out = R0 + 0.016;
+    const mat = new T.MeshBasicMaterial({ color: base.clone(), toneMapped: false });
+    const bulb = new T.Mesh(bulbGeo, mat);
+    bulb.position.set(x, ROD_Y + out * Math.cos(a), out * Math.sin(a));
+    bulb.rotation.z = (k % 2 ? -1 : 1) * 0.5;
+    const glow = new T.Sprite(new T.SpriteMaterial({
+      map: glowTex, color: base, transparent: true, depthWrite: false,
+      blending: T.AdditiveBlending, toneMapped: false,
+    }));
+    glow.position.copy(bulb.position);
+    glow.position.z += 0.02;
+    glow.scale.setScalar(0.2);
+    group.add(bulb, glow);
+    bulbs.push({ mat, glow, base, phase: Math.random() * Math.PI * 2, speed: 1.4 + Math.random() * 1.6, k });
+  }
+  scene.add(group);
+
+  const dim = new T.Color();
+  return {
+    update(t) {
+      // A slow chase along the string, with each bulb's own twinkle on top.
+      for (const b of bulbs) {
+        const chase = 0.5 + 0.5 * Math.sin(t * 2.2 - b.k * 0.55);
+        const tw = 0.5 + 0.5 * Math.sin(t * b.speed + b.phase);
+        const on = 0.3 + 0.7 * Math.max(chase * chase, tw * 0.6);
+        b.mat.color.copy(dim.copy(b.base).multiplyScalar(0.35 + 0.65 * on));
+        b.glow.material.opacity = 0.15 + 0.75 * on;
+        b.glow.scale.setScalar(0.14 + 0.1 * on);
+      }
+    },
+    dispose() {
+      glowTex.dispose();
+      bulbGeo.dispose();
+    },
   };
 }

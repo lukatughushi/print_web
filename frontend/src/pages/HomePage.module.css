@@ -144,45 +144,6 @@
   align-items: center;
   gap: 18px;
 }
-/* Chips at the far left and right of the button row. */
-.heroChips {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  pointer-events: none;
-}
-.chip {
-  display: flex;
-  text-align: left;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: #fff;
-  color: #16233B;
-  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .4);
-  animation: floaty 5s ease-in-out infinite;
-}
-.chipB { animation-delay: 1.6s; }
-.chipIcon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #FBE7EB;
-  color: #EF5F7A;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-}
-.chipTitle { font-weight: 700; font-size: 13.5px; }
-.chipSub { font-size: 11.5px; color: #6B7385; }
-
-@keyframes floaty {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
 
 /* ── Ticker ──────────────────────────────────────────────── */
 .ticker {
@@ -506,9 +467,91 @@
 .final .btn { margin-top: 6px; }
 .final .btnNavy:hover { background: var(--bg-0f1a2e); }
 
+/* Chips at the far left and right of the button row: still, glassy cards
+   that sit in the dark hero rather than float over it. */
+.heroChips {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px 11px 11px;
+  border-radius: 18px;
+  text-align: left;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .04));
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 40px -20px rgba(0, 0, 0, .6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.chipIcon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(145deg, #F57C93, #E2496A);
+  box-shadow: 0 8px 18px -8px rgba(239, 95, 122, .8);
+}
+.chipTitle { font-weight: 700; font-size: 14px; line-height: 1.25; }
+.chipSub { margin-top: 2px; font-size: 12px; color: rgba(255, 255, 255, .62); }
+
+/* New Year mode (html data-season, set from admin): two elves sit on each
+   card, kicking their legs, and the cards rock under them. */
+.elf {
+  display: none;
+  position: absolute;
+  bottom: calc(100% - 19px);
+  width: 44px;
+  height: 59px;
+  pointer-events: none;
+  z-index: 1;
+}
+.elfA { left: 6px; }
+.elfB { right: 14px; }
+:global(:root[data-season='newyear']) .elf { display: block; }
+:global(:root[data-season='newyear']) .chip {
+  padding-top: 21px;
+  transform-origin: 50% 100%;
+  animation: chipRock 3.4s ease-in-out infinite;
+}
+:global(:root[data-season='newyear']) .chip + .chip { animation-delay: -1.7s; }
+.elfLegL,
+.elfLegR {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: elfKick .8s ease-in-out infinite alternate;
+}
+.elfLegR { animation-delay: -.4s; }
+.elfB .elfLegL,
+.elfB .elfLegR { animation-duration: 1s; }
+@keyframes chipRock {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(2.2deg); }
+}
+@keyframes elfKick {
+  from { transform: rotate(-18deg); }
+  to { transform: rotate(22deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-season='newyear']) .chip,
+  .elfLegL,
+  .elfLegR { animation: none; }
+}
+
 /* ── Responsive ──────────────────────────────────────────── */
-/* Hero: the rack gets taller as the screen narrows; below 1100px the chips
-   leave the button row and sit in a row under it. */
+/* Hero: the rack gets taller as the screen narrows. */
 @media (min-width: 1280px) {
   .heroInner { padding: 44px 32px 56px; }
 }
@@ -523,8 +566,8 @@
 /* Below 1100px the rack runs to the screen edges, so garments slide out of
    view instead of being cut off at the page padding. */
 @media (max-width: 1099px) {
-  .heroRack { width: calc(100% + 40px); margin-inline: -20px; aspect-ratio: 5 / 2; }
   .heroChips { position: static; justify-content: center; flex-wrap: wrap; gap: 10px; }
+  .heroRack { width: calc(100% + 40px); margin-inline: -20px; aspect-ratio: 5 / 2; }
 }
 @media (max-width: 599px) {
   .heroInner { padding: 28px 16px 32px; }
@@ -553,6 +596,3 @@
   .products { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chip { animation: none; }
-}

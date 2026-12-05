@@ -45,6 +45,10 @@ export class Settings {
   @Prop({ default: 15, min: 0 })
   regionShippingFee: number;
 
+  /** Site look: 'normal', or 'newyear' (snow over the site, lights on the home rack). */
+  @Prop({ default: 'normal', enum: ['normal', 'newyear'] })
+  seasonMode: string;
+
   @Prop({ default: '₾' })
   currency: string;
 

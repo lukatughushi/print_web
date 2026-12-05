@@ -287,3 +287,19 @@ button { font-family: var(--sans); }
 }
 :root[data-theme='dark'] .bg-white { background-color: #16283F; }
 :root[data-theme='dark'] .hover\:bg-navy:hover { background-color: #2B4A70; }
+
+/* New Year mode (admin Settings → საიტის რეჟიმი): a little snow lying on
+   the main buttons. App sets <html data-season>; buttons opt in with
+   .snowcap. */
+:root[data-season='newyear'] .snowcap { position: relative; overflow: visible; }
+:root[data-season='newyear'] .snowcap::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: -6px;
+  height: 13px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 18' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0,10 C4,4 10,3 16,5 C22,1 32,1 38,4 C46,0 58,1 64,4 C72,1 84,2 90,5 C95,4 99,6 100,10 C100,13 97,14 94,13 C90,12 88,13 86,15 C84,17 81,16 81,13 C79,12 70,13 62,12 C56,12 54,13 53,16 C52,18 49,18 48,15 C47,12 40,12 30,12 C24,12 22,13 21,15 C20,17 17,17 17,14 C16,12 10,13 5,13 C2,13 0,12 0,10 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(16, 28, 50, .25));
+}
