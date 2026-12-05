@@ -47,6 +47,7 @@ import { useI18n } from '../i18n/i18n-context';
 import { SUB_MODELS, subModelName } from '../lib/constructorModels';
 import { ProductIcon } from '../lib/productIcons';
 import { Icon as TIcon } from '../lib/icons';
+import { flyToWishlist } from '../lib/flyToWishlist';
 
 const TSHIRT_IMAGES = {
   white: manWhite,
@@ -192,6 +193,16 @@ const EMPTY_DESIGN = { front: EMPTY_SIDE, back: EMPTY_SIDE };
 const EMPTY_HISTORY = { entries: [], step: -1 };
 
 // A small JPEG of a preview for the favourites list (300 px wide).
+// What the viewer shows right now: its 3D canvas (kept drawable), or the
+// flat product picture.
+function viewerSnapshot(el) {
+  const canvas = el?.querySelector('canvas');
+  if (canvas) {
+    try { return canvas.toDataURL('image/png'); } catch { /* tainted or lost */ }
+  }
+  return el?.querySelector('img')?.src ?? null;
+}
+
 async function shrinkPreview(url) {
   if (!url) return '';
   try {
@@ -344,6 +355,7 @@ const M_TABS = ['design', 'layers', 'order'];
 
 const MORE_ICONS = {
   heart: <TIcon name="heart" size={22} />,
+  heartFilled: <TIcon name="heart-filled" size={22} />,
   brush: <TIcon name="brush" size={20} />,
   chevronDown: <TIcon name="chevron-down" size={20} />,
   chevronUp: <TIcon name="chevron-up" size={20} />,
@@ -2382,7 +2394,8 @@ export default function DesignPage() {
     if (!fontMenu) return undefined;
     const close = (e) => { if (!e.target?.closest?.('[data-font-menu]')) setFontMenu(null); };
     const onKey = (e) => { if (e.key === 'Escape') setFontMenu(null); };
-    const onScroll = () => setFontMenu(null);
+    // The page scrolling moves the button away; the list's own scrolling doesn't.
+    const onScroll = (e) => { if (!e.target?.closest?.('[data-font-menu]')) setFontMenu(null); };
     document.addEventListener('mousedown', close);
     document.addEventListener('touchstart', close);
     document.addEventListener('keydown', onKey);
@@ -2559,7 +2572,8 @@ export default function DesignPage() {
       const pickModel = pickCat.models?.find((m) => m.id === searchParams.get('model')) ?? pickCat.models?.[0];
       setModelChoice({ ...(draft?.modelChoice && typeof draft.modelChoice === 'object' ? draft.modelChoice : {}), ...(pickModel ? { [pickTab]: pickModel.id } : {}) });
     }
-    if (!draft || pickCat) return;
+    // A favourite being opened (?fav=) sets its own tab, model and colour.
+    if (!draft || pickCat || searchParams.get('fav')) return;
     // A plain "open the constructor" link (/design/start) resumes the
     // product the customer was on; a specific product link keeps its own.
     const tab = CATEGORIES.some((c) => c.id === draft.activeTab) ? draft.activeTab : null;
@@ -2602,7 +2616,8 @@ export default function DesignPage() {
       if (fav.model) setModelChoice((all) => ({ ...all, [fav.tab]: fav.model }));
       if (fav.color) setShirtColor(fav.color);
       setSelectedId(null);
-      if (fav.tab !== activeTab) switchTab(fav.tab);
+      // Always: activeTab here is from before the draft was restored.
+      switchTab(fav.tab);
     })();
     // Once per link, when the draft and the products are in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2962,12 +2977,13 @@ export default function DesignPage() {
     return { previewUrl, backPreviewUrl };
   }
 
-  // The heart: an empty product goes to favourites as before; a designed one
-  // is kept with its design (both sides, model, colour, preview) and can be
-  // reopened from the favourites page. A second click takes it out again.
+  // The heart keeps the model as it is now (design on both sides, model,
+  // colour, a picture of it) for the favourites page, which reopens it here;
+  // the picture flies into the navbar heart. A second click takes it out.
+  // An older plain product favourite is simply removed.
   async function onHeart() {
-    if (!hasDesignNow) {
-      if (orderProduct) toggleFav(orderProduct.id);
+    if (!favDesign && !hasDesignNow && isFav) {
+      toggleFav(orderProduct.id);
       return;
     }
     if (favDesign) {
@@ -2977,19 +2993,25 @@ export default function DesignPage() {
     }
     const key = favDesignKey;
     const snapshot = { tab: activeTab, model: modelType, color: shirtColor, designs };
+    // The animation starts at once, from what the viewer shows now; the
+    // stored picture is made meanwhile.
+    flyToWishlist(viewerRef.current, viewerSnapshot(viewerRef.current));
     setHearting(true);
     try {
-      const { previewUrl } = await capturePreviews(false);
+      // Design on the back only: the picture shows the back.
+      const backOnly = frontCount === 0 && backCount > 0;
+      const { previewUrl, backPreviewUrl } = await capturePreviews(backOnly);
+      const preview = await shrinkPreview(backOnly && backPreviewUrl ? backPreviewUrl : previewUrl);
       addFavDesign({
         id: `fd${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
         key,
         ...snapshot,
         category: activeCat.category,
         productId: orderProduct?.id ?? product?.id ?? null,
-        preview: await shrinkPreview(previewUrl),
+        preview,
         createdAt: Date.now(),
       });
-      toast(t('დიზაინი რჩეულებშია'));
+      toast(t(hasDesignNow ? 'დიზაინი რჩეულებშია' : 'რჩეულებშია'));
     } finally {
       setHearting(false);
     }
@@ -3164,9 +3186,10 @@ export default function DesignPage() {
   const isFav = !!orderProduct && favIds.includes(orderProduct.id);
   // With a design on it the heart keeps the designed model (see onHeart).
   const hasDesignNow = [frontDesign, ...(supportsBackPrint ? [backDesign] : [])].some((d) => d.images.length > 0 || d.textObjects.length > 0);
-  const favDesignKey = hasDesignNow ? historyKey({ tab: activeTab, model: modelType, color: shirtColor, designs }) : null;
-  const favDesign = favDesignKey ? favDesigns.find((d) => d.key === favDesignKey) : null;
-  const heartOn = hasDesignNow ? !!favDesign : isFav;
+  const favDesignKey = historyKey({ tab: activeTab, model: modelType, color: shirtColor, designs });
+  const favDesign = favDesigns.find((d) => d.key === favDesignKey) ?? null;
+  // Filled at once while the picture is being made.
+  const heartOn = !!favDesign || hearting || (!hasDesignNow && isFav);
   const sizeText = oneSize ? t('ერთი ზომა') : selectedSize;
   const textValue = editingText ? editingText.text : textInput;
   const fontSizeNow = Math.round(selectedText?.fontSize ?? fontSize);
@@ -3833,7 +3856,7 @@ export default function DesignPage() {
           title={t('რჩეულები')}
           onClick={onHeart}
         >
-          {MORE_ICONS.heart}
+          {heartOn ? MORE_ICONS.heartFilled : MORE_ICONS.heart}
         </button>
       )}
 
@@ -4241,7 +4264,7 @@ export default function DesignPage() {
             {stageView}
 
             {canEdit && selectedText && fontMenu && (
-              <div className={s.fontMenu} data-font-menu role="listbox" style={{ left: fontMenu.left, top: fontMenu.top }}>
+              <div className={s.fontMenu} data-font-menu data-own-wheel role="listbox" style={{ left: fontMenu.left, top: fontMenu.top }}>
                 {ALL_FONTS.map((family) => (
                   <button
                     key={family}

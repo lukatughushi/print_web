@@ -189,8 +189,14 @@
   color: var(--tx-16283f);
 }
 
-.favOn {
+.favBtn.favOn {
   color: var(--coral);
+  background: rgba(239, 95, 122, 0.16);
+  animation: favPop 0.35s ease-out;
+}
+
+@keyframes favPop {
+  50% { transform: scale(1.18); }
 }
 
 .favOn svg {
@@ -1943,6 +1949,8 @@
   min-width: 190px;
   max-height: 320px;
   overflow-y: auto;
+  /* Reaching the list's end doesn't scroll the page (which would close it). */
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 12px;
   background: var(--bg-fff);

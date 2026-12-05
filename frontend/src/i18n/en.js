@@ -644,6 +644,7 @@ export default {
   'გრძელი პოლო': 'Long polo',
   'რჩეულებიდან ამოიღე': 'Removed from favourites',
   'დიზაინი რჩეულებშია': 'Design added to favourites',
+  'რჩეულებშია': 'Added to favourites',
   'პროდუქტები': 'Products',
   'დიდები': 'Adults',
   'ბავშვები': 'Kids',

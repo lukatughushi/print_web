@@ -1732,6 +1732,8 @@ function SmoothViewControls({
         e.clientY <= rect.bottom;
 
       if (!inside) return;
+      // Lists over the viewer (the font menu) scroll with the wheel themselves.
+      if (e.target?.closest?.('[data-own-wheel]')) return;
 
       e.preventDefault();
 
