@@ -21,6 +21,7 @@ const MODEL_URL = {
   longsleeve: '/models-lite/longsleeve.glb',
   'polo-ls': '/models-lite/polo-ls.glb',
   'hoodie-zip': '/models-lite/hoodie-zip.glb',
+  bomber: '/models-lite/bomber.glb',
 };
 
 const ROD_Y = 1.12;

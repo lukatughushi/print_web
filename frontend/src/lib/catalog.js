@@ -131,6 +131,27 @@ export function priceOf(product) {
   return Number(product?.price ?? product?.basePrice ?? 0);
 }
 
+// Printing on both sides costs this much more per item (₾). Keep in sync
+// with backend/src/orders/pricing.ts.
+export const TWO_SIDED_FEE = 5;
+
+// Whether a constructor design has something visible on the front AND on the
+// back (canvasJson: top-level images/texts are the front, `back` the back).
+export function isTwoSided(canvasJson) {
+  if (!canvasJson) return false;
+  let d;
+  try {
+    d = typeof canvasJson === 'string' ? JSON.parse(canvasJson) : canvasJson;
+  } catch {
+    return false;
+  }
+  const shown = (list) => Array.isArray(list) && list.some((x) => x && x.visible !== false);
+  return (shown(d?.images) || shown(d?.texts)) && (shown(d?.back?.images) || shown(d?.back?.texts));
+}
+
+// Price of one cart line's item: the product's price plus the two-sided fee.
+export const itemUnitPrice = (item) => (Number(item?.basePrice) || 0) + (isTwoSided(item?.canvasJson) ? TWO_SIDED_FEE : 0);
+
 export function isOnSale(product) {
   return Number(product?.oldPrice) > priceOf(product);
 }

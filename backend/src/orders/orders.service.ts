@@ -9,6 +9,7 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { countBy, paginate, PageQuery, searchRegex } from '../common/pagination';
 import { FilesService } from '../files/files.service';
 import { kidsSizesOf } from '../products/kids-sizes';
+import { isTwoSided, TWO_SIDED_FEE } from './pricing';
 import { Product } from '../products/schemas/product.schema';
 import { SettingsService } from '../settings/settings.service';
 import { CreateOrderDto, OrderDesignDto, UpdateOrderDto } from './dto/order.dto';
@@ -77,7 +78,8 @@ export class OrdersService {
           productId: product.id,
         });
       }
-      const unitPrice = product.price;
+      // Designs printed on both sides cost TWO_SIDED_FEE more.
+      const unitPrice = round2(product.price + (isTwoSided(item.design?.canvasJson) ? TWO_SIDED_FEE : 0));
       return { item, product, size, unitPrice, lineTotal: round2(unitPrice * item.quantity) };
     });
 

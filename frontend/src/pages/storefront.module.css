@@ -457,3 +457,6 @@
   line-height: 1;
   color: #EF5F79;
 }
+
+/* Cart: delivery is priced at checkout */
+.summaryMuted { opacity: 0.65; font-size: 0.95em; }

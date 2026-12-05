@@ -50,7 +50,7 @@ export default function ChatButton() {
   if (!channels.length) return null;
 
   return (
-    <div className={`${s.wrap} ${pathname.startsWith('/design') ? s.onDesign : ''}`} ref={ref}>
+    <div className={s.wrap} ref={ref}>
       {open && (
         <div className={s.menu} role="menu">
           <div className={s.menuTitle}>{title || t('მოგვწერე')}</div>

@@ -64,12 +64,7 @@
 .viber { background: #7360F2; }
 .messenger { background: #0084FF; }
 
-/* Constructor: keep clear of the order panel on the right (see DesignPage). */
-.onDesign { right: 380px; }
-@media (max-width: 1280px) { .onDesign { right: 320px; } }
-@media (max-width: 960px) { .onDesign { right: 20px; } }
-
 @media (max-width: 560px) {
-  .wrap, .onDesign { right: 14px; bottom: 14px; }
+  .wrap { right: 14px; bottom: 14px; }
   .fab { width: 52px; height: 52px; }
 }

@@ -14,6 +14,7 @@ import {
 import ProductCard from '../components/ProductCard';
 import SiteFooter from '../components/SiteFooter';
 import useFavStore from '../store/favStore';
+import useFavDesignStore from '../store/favDesignStore';
 import s from './ShopPage.module.css';
 import { useI18n } from '../i18n/i18n-context';
 import { productName } from '../i18n/products';
@@ -134,6 +135,8 @@ export default function ShopPage() {
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
   const favIds = useFavStore((st) => st.ids);
+  const favDesigns = useFavDesignStore((st) => st.items);
+  const removeFavDesign = useFavDesignStore((st) => st.remove);
   const [products, setProducts] = useState(null); // null = loading
   const [settings, setSettings] = useState({ currency: '₾' });
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -411,7 +414,29 @@ export default function ShopPage() {
               </div>
             )}
 
-            {products && results.length === 0 && f.fav && favIds.length === 0 && (
+            {/* Designs hearted in the constructor: a click reopens them there. */}
+            {f.fav && favDesigns.length > 0 && (
+              <section className={s.favDesigns} aria-label={t('დიზაინები')}>
+                <h2 className={s.favDesignsTitle}>{t('დიზაინები')} <span>({favDesigns.length})</span></h2>
+                <div className={s.grid}>
+                  {favDesigns.map((d) => (
+                    <div key={d.id} className={s.favDesign}>
+                      <Link to={`/design/start?fav=${d.id}`} className={s.favDesignLink} title={t('კონსტრუქტორში გახსნა')}>
+                        {d.preview ? <img src={d.preview} alt="" loading="lazy" /> : <span className={s.favDesignBlank} />}
+                        <span className={s.favDesignName}>{t(CATEGORY_BY_CODE[d.category]?.label || 'დიზაინი')}</span>
+                        <span className={s.favDesignMeta}>{t('კონსტრუქტორში გახსნა')} →</span>
+                      </Link>
+                      <button type="button" className={s.favDesignRemove} aria-label={t('რჩეულებიდან ამოღება')} title={t('რჩეულებიდან ამოღება')} onClick={() => removeFavDesign(d.id)}>
+                        <Icon name="x" size="1em" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {favIds.length > 0 && <h2 className={s.favDesignsTitle}>{t('პროდუქტები')}</h2>}
+              </section>
+            )}
+
+            {products && results.length === 0 && f.fav && favIds.length === 0 && favDesigns.length === 0 && (
               <div className={s.empty}>
                 <div className={s.emptyTitle}>{t('რჩეულები ჯერ არ გაქვს')}</div>
                 <div className={s.emptyText}>{t('პროდუქტის ბარათზე ♡ დააჭირე — აქ შეინახება.')}</div>

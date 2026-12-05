@@ -4,12 +4,13 @@
 // are in public/hero-zones): zone = its width / height; x, y, w, h = its box as
 // shares of the garment's front view.
 const ZONE = {
-  tshirt: { zone: 0.614, x: 0.267, y: 0.176, w: 0.467, h: 0.686 },
-  hoodie: { zone: 1.062, x: 0.301, y: 0.161, w: 0.403, h: 0.316 },
-  polo: { zone: 0.662, x: 0.297, y: 0.21, w: 0.417, h: 0.587 },
-  longsleeve: { zone: 0.555, x: 0.387, y: 0.167, w: 0.226, h: 0.714 },
-  'hoodie-zip': { zone: 1.179, x: 0.273, y: 0.175, w: 0.483, h: 0.339 },
-  'polo-ls': { zone: 0.569, x: 0.39, y: 0.214, w: 0.224, h: 0.67 },
+  tshirt: { zone: 0.54, x: 0.313, y: 0.142, w: 0.375, h: 0.727 },
+  hoodie: { zone: 0.909, x: 0.28, y: 0.229, w: 0.439, h: 0.388 },
+  polo: { zone: 0.563, x: 0.265, y: 0.181, w: 0.471, h: 0.667 },
+  longsleeve: { zone: 0.5, x: 0.277, y: 0.097, w: 0.448, h: 0.75 },
+  'hoodie-zip': { zone: 1.151, x: 0.288, y: 0.404, w: 0.424, h: 0.266 },
+  'polo-ls': { zone: 0.563, x: 0.261, y: 0.194, w: 0.478, h: 0.667 },
+  bomber: { zone: 0.652, x: 0.292, y: 0.179, w: 0.417, h: 0.674 },
 };
 
 const NAMES = {
@@ -19,10 +20,12 @@ const NAMES = {
   longsleeve: 'გრძელმკლავიანი მაისური',
   'hoodie-zip': 'ჰუდი ელვაშესაკრავით',
   'polo-ls': 'პოლო გრძელი მკლავით',
+  bomber: 'ბომბერი',
 };
 
-// Garments on the rack, left to right (from the design).
-export const RACK = ['tshirt', 'hoodie', 'polo', 'longsleeve', 'hoodie-zip', 'tshirt', 'polo-ls', 'hoodie', 'longsleeve', 'polo']
+// Garments on the rack, left to right: the constructor's own models
+// (public/models-lite are light copies of public/models).
+export const RACK = ['tshirt', 'hoodie', 'polo', 'longsleeve', 'hoodie-zip', 'tshirt', 'polo-ls', 'bomber', 'longsleeve', 'polo']
   .map((model) => ({ model, name: NAMES[model], zone: ZONE[model] }));
 
 // The 12 best-known garment colours; every visit deals a different set.
@@ -74,13 +77,17 @@ const TAB = {
   longsleeve: 'longsleeve',
   'hoodie-zip': 'zip_hoodie',
   'polo-ls': 'polo',
+  bomber: 'bomber',
 };
+// Constructor sub-model, where the rack garment isn't the tab's first one.
+const SUB = { 'polo-ls': 'polo_long' };
 
 /** Constructor link for a rack garment: its product tab, in its colour. */
 export function constructorLink(item) {
   const tab = TAB[item?.model];
   if (!tab) return '/design/start';
   const q = new URLSearchParams({ tab });
+  if (SUB[item.model]) q.set('model', SUB[item.model]);
   if (/^#[0-9a-f]{6}$/i.test(item.hex || '')) q.set('hex', item.hex.toLowerCase());
   return `/design/start?${q}`;
 }

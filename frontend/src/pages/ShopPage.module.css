@@ -427,3 +427,63 @@
   .sortPill > span { display: none; }
   .sortPill select { flex: 1; min-width: 0; }
 }
+
+/* ── Hearted designs (favourites view) ───────────────────── */
+.favDesigns { margin-bottom: 24px; }
+.favDesignsTitle {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.favDesignsTitle span { opacity: .6; font-weight: 600; }
+.favDesigns .grid + .favDesignsTitle { margin-top: 26px; }
+.favDesign {
+  position: relative;
+  border-radius: 12px;
+  background: var(--bg-fff);
+  box-shadow: 0 4px 16px rgba(22, 40, 63, 0.08);
+  overflow: hidden;
+}
+.favDesignLink {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+.favDesignLink img,
+.favDesignBlank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  background: var(--bg-f8f4f0);
+}
+.favDesignName {
+  padding: 10px 12px 2px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.favDesignMeta {
+  padding: 0 12px 12px;
+  font-size: 12.5px;
+  color: #EF5F79;
+  font-weight: 600;
+}
+.favDesignLink:hover .favDesignMeta { text-decoration: underline; }
+.favDesignRemove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #16283F;
+  box-shadow: 0 2px 8px rgba(22, 40, 63, 0.18);
+  cursor: pointer;
+}
+.favDesignRemove:hover { background: #EF5F79; color: #fff; }

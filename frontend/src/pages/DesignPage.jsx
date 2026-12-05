@@ -4,11 +4,12 @@ import { Stage, Layer, Image as KonvaImage, Text, Rect, Transformer, Group, Circ
 import useImage from 'use-image';
 import useCartStore from '../store/cartStore';
 import useFavStore from '../store/favStore';
+import useFavDesignStore from '../store/favDesignStore';
 import api, { getErrorMessage } from '../lib/api';
 import { API_URL } from '../lib/config';
 import { useAuth } from '../context/auth-context';
 import useToast from '../store/toastStore';
-import { COLORS, kidsSizesFor, priceOf } from '../lib/catalog';
+import { COLORS, kidsSizesFor, priceOf, TWO_SIDED_FEE } from '../lib/catalog';
 import { loadDraft, saveDraft } from '../lib/draftStore';
 import { chatChannels, openChat } from '../lib/chat';
 import ShirtViewer3D from '../components/ShirtViewer3D';
@@ -189,6 +190,32 @@ const BACK_PRINT_MODELS = new Set(['male', 'gildan', 'gildan2', 'gildan_hummer',
 const EMPTY_SIDE = { images: [], textObjects: [] };
 const EMPTY_DESIGN = { front: EMPTY_SIDE, back: EMPTY_SIDE };
 const EMPTY_HISTORY = { entries: [], step: -1 };
+
+// A small JPEG of a preview for the favourites list (300 px wide).
+async function shrinkPreview(url) {
+  if (!url) return '';
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 300;
+    c.height = Math.round((300 * img.naturalHeight) / (img.naturalWidth || 1));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82);
+  } catch {
+    return url;
+  }
+}
+
+// Compact fingerprint of a design for spotting no-op history steps; long
+// strings (uploaded images' data URLs) are reduced to length + start + end.
+const historyKey = (designs) =>
+  JSON.stringify(designs, (key, value) =>
+    typeof value === 'string' && value.length > 200
+      ? `${value.length}:${value.slice(0, 64)}:${value.slice(-64)}`
+      : value
+  );
 
 const SHIRT_COLORS = [
   { key: 'white', hex: '#ffffff', name: 'თეთრი' },
@@ -519,7 +546,7 @@ function nextRightAngle(rotation = 0) {
 // Whether an editor point lies on a text / image (its box, turned by its
 // rotation about the top-left corner, as Konva draws it).
 const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-function containsPoint(kind, node, px, py) {
+function itemSize(kind, node) {
   let w;
   let h;
   if (kind === 'image') {
@@ -535,6 +562,28 @@ function containsPoint(kind, node, px, py) {
     w = widest * (node.textScaleX ?? 1);
     h = lines.length * size * (node.lineHeight ?? 1) * (node.textScaleY ?? 1);
   }
+  return { w, h };
+}
+
+// A new rotation that turns the item about its centre (x / y are its
+// top-left corner, which Konva turns about), as the rotate buttons should.
+function turnedAboutCenter(kind, node, angle) {
+  const { w, h } = itemSize(kind, node);
+  const at = (deg) => {
+    const r = (deg * Math.PI) / 180;
+    return { x: (w / 2) * Math.cos(r) - (h / 2) * Math.sin(r), y: (w / 2) * Math.sin(r) + (h / 2) * Math.cos(r) };
+  };
+  const before = at(node.rotation ?? 0);
+  const after = at(angle);
+  return {
+    rotation: angle,
+    x: clampPos(node.x + before.x - after.x),
+    y: clampPos(node.y + before.y - after.y),
+  };
+}
+
+function containsPoint(kind, node, px, py) {
+  const { w, h } = itemSize(kind, node);
   const a = -((node.rotation ?? 0) * Math.PI) / 180;
   const dx = px - node.x;
   const dy = py - node.y;
@@ -688,6 +737,110 @@ function getKonvaFontStyle(node) {
     : 'normal';
 }
 
+/* ── In-place text editing (double click / double tap) ──── */
+
+// Where a Konva text (or its 3D hit-area) sits on screen: top-left corner,
+// rotation and the CSS px per editor unit, so a DOM textarea can be laid
+// exactly over it.
+function textScreenBox(konvaNode) {
+  const stage = konvaNode?.getStage();
+  if (!stage) return null;
+  const rect = stage.container().getBoundingClientRect();
+  const css = rect.width / (stage.width() || 1);
+  const corner = konvaNode.getAbsoluteTransform().point({ x: 0, y: 0 });
+  const layerScale = konvaNode.getLayer()?.getAbsoluteScale().x || 1;
+  return {
+    left: rect.left + corner.x * css,
+    top: rect.top + corner.y * css,
+    unit: layerScale * css,
+  };
+}
+
+const measureLines = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+function widestLine(lines, font, spacing, size) {
+  if (measureLines) measureLines.font = font;
+  return Math.max(...lines.map((l) => (measureLines ? measureLines.measureText(l || ' ').width : size) + spacing * l.length));
+}
+
+/**
+ * A textarea over the text being edited, in its font, size, spacing,
+ * rotation and stretch. Every keystroke updates the design live (the print
+ * on the 3D model too); Enter or a click outside finishes (Shift+Enter adds
+ * a line), Escape puts the old text back.
+ */
+function InlineTextEditor({ edit, node, is3DProduct, onInput, onFinish }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    // The page moving under a fixed box would leave it behind: finish.
+    const done = () => onFinish(false);
+    window.addEventListener('scroll', done, true);
+    window.addEventListener('resize', done);
+    return () => {
+      window.removeEventListener('scroll', done, true);
+      window.removeEventListener('resize', done);
+    };
+  }, [edit.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!node) return null;
+  const size = (node.fontSize ?? 28) * edit.box.unit;
+  const lineHeight = node.lineHeight ?? 1;
+  const spacing = (node.letterSpacing ?? 0) * edit.box.unit;
+  const weight = node.fontWeight === 'bold' ? 'bold' : 'normal';
+  const style = node.fontStyle === 'italic' ? 'italic' : 'normal';
+  const lines = String(node.text ?? '').split('\n');
+  const widest = widestLine(lines, `${style} ${weight} ${size}px '${node.fontFamily || 'sans-serif'}'`, spacing, size);
+  // Light text gets a dark backdrop and dark text a light one (on the 3D
+  // model the printed text stays visible under the box).
+  const hex = String(node.fill || '#000000').replace('#', '');
+  const lum = hex.length >= 6 ? (0.299 * parseInt(hex.slice(0, 2), 16) + 0.587 * parseInt(hex.slice(2, 4), 16) + 0.114 * parseInt(hex.slice(4, 6), 16)) / 255 : 0;
+  const backdrop = is3DProduct ? (lum > 0.6 ? 'rgba(22,40,63,0.88)' : 'rgba(255,255,255,0.92)') : 'transparent';
+
+  return (
+    <textarea
+      ref={ref}
+      value={node.text ?? ''}
+      spellCheck={false}
+      rows={lines.length}
+      aria-label="text"
+      onChange={(e) => onInput(e.target.value)}
+      onBlur={() => onFinish(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onFinish(false); }
+        if (e.key === 'Escape') { e.preventDefault(); onFinish(true); }
+      }}
+      style={{
+        position: 'fixed',
+        left: edit.box.left,
+        top: edit.box.top,
+        width: Math.ceil(widest + size * 0.6),
+        height: Math.ceil(lines.length * size * lineHeight + 4),
+        transform: `rotate(${node.rotation ?? 0}deg) scale(${node.textScaleX ?? 1}, ${node.textScaleY ?? 1})`,
+        transformOrigin: '0 0',
+        margin: 0,
+        padding: 0,
+        border: 'none',
+        outline: '1.5px dashed #EF5F79',
+        outlineOffset: 2,
+        borderRadius: 2,
+        background: backdrop,
+        color: node.fill || '#000',
+        caretColor: '#EF5F79',
+        font: `${style} ${weight} ${size}px/${lineHeight} '${node.fontFamily || 'sans-serif'}'`,
+        letterSpacing: `${spacing}px`,
+        whiteSpace: 'pre',
+        overflow: 'hidden',
+        resize: 'none',
+        zIndex: 50,
+      }}
+    />
+  );
+}
+
 /* ── Text node ──────────────────────────────────────────── */
 
 function TextItem({
@@ -696,6 +849,8 @@ function TextItem({
   onSelect,
   onChange,
   onDelete,
+  onEdit,
+  editing = false,
   is3DMode = false,
   is3DProduct = false,
 }) {
@@ -798,9 +953,11 @@ function TextItem({
               fill="rgba(0,0,0,0.001)"
               stroke={isSelected && !is3DMode ? '#c9a96e' : undefined}
               strokeWidth={isSelected && !is3DMode ? 1 : 0}
-              draggable={!is3DMode}
+              draggable={!is3DMode && !editing}
               onClick={onSelect}
               onTap={onSelect}
+              onDblClick={() => onEdit?.(nodeRef.current)}
+              onDblTap={() => onEdit?.(nodeRef.current)}
               onDragMove={(e) =>
                 onChange?.(
                   {
@@ -821,7 +978,7 @@ function TextItem({
 
             <SelectionTransformer
               nodeRef={nodeRef}
-              isSelected={isSelected}
+              isSelected={isSelected && !editing}
               is3DMode={is3DMode}
               onDelete={onDelete}
             />
@@ -850,10 +1007,12 @@ function TextItem({
         scaleX={node.textScaleX ?? 1}
         scaleY={node.textScaleY ?? 1}
         rotation={node.rotation ?? 0}
-        opacity={node.opacity ?? 1}
-        draggable={!is3DMode}
+        opacity={editing ? 0 : node.opacity ?? 1}
+        draggable={!is3DMode && !editing}
         onClick={onSelect}
         onTap={onSelect}
+        onDblClick={() => onEdit?.(nodeRef.current)}
+        onDblTap={() => onEdit?.(nodeRef.current)}
         onDragEnd={(e) =>
           onChange?.({
             x: clampPos(e.target.x()),
@@ -865,7 +1024,7 @@ function TextItem({
 
       <SelectionTransformer
         nodeRef={nodeRef}
-        isSelected={isSelected}
+        isSelected={isSelected && !editing}
         is3DMode={is3DMode}
         onDelete={onDelete}
       />
@@ -980,9 +1139,6 @@ export default function DesignPage() {
   const [size, setSize] =
     useState('M');
 
-  // Children's sizes list (T-shirts, hoodies) is folded away by default.
-  const [kidsOpen, setKidsOpen] =
-    useState(false);
 
   const [quantity, setQuantity] =
     useState(1);
@@ -1147,6 +1303,10 @@ export default function DesignPage() {
   const [designOpen, setDesignOpen] = useState(true);
   const favIds = useFavStore((st) => st.ids);
   const toggleFav = useFavStore((st) => st.toggle);
+  const favDesigns = useFavDesignStore((st) => st.items);
+  const addFavDesign = useFavDesignStore((st) => st.add);
+  const removeFavDesign = useFavDesignStore((st) => st.remove);
+  const [hearting, setHearting] = useState(false);
 
   // Flat products are drawn at 400x500; they shrink to fit the preview box.
   const stageBoxRef = useRef(null);
@@ -1359,15 +1519,20 @@ export default function DesignPage() {
         historyStep + 1
       );
 
-    base.push({
-      designs: {
-        ...designs,
-        [editSide]: {
-          images: newImages,
-          textObjects: newTexts,
-        },
+    const nextDesigns = {
+      ...designs,
+      [editSide]: {
+        images: newImages,
+        textObjects: newTexts,
       },
-    });
+    };
+
+    // A click without a move, Enter in an unchanged box…: no new step, or
+    // undo would seem to do nothing (it would step onto an identical state).
+    const current = history[historyStep]?.designs;
+    if (current && historyKey(current) === historyKey(nextDesigns)) return;
+
+    base.push({ designs: nextDesigns });
 
     setTabHistory(
       base,
@@ -2024,6 +2189,27 @@ export default function DesignPage() {
     if (kind) setTool(kind);
   };
 
+  // Double click / double tap on a text: edit it in place (InlineTextEditor).
+  const [textEdit, setTextEdit] = useState(null);
+  const textEditDone = useRef(false);
+  const startTextEdit = (node, konvaNode) => {
+    const box = textScreenBox(konvaNode);
+    if (!box) return;
+    textEditDone.current = false;
+    setSelectedId(node.id);
+    setTool('text');
+    setTextEdit({ id: node.id, original: node.text, box });
+  };
+  const finishTextEdit = (cancel) => {
+    if (!textEdit || textEditDone.current) return;
+    textEditDone.current = true;
+    const { id, original } = textEdit;
+    setTextEdit(null);
+    const next = textObjects.map((item) => (item.id === id && (cancel || !String(item.text ?? '').trim()) ? { ...item, text: original } : item));
+    setTextObjects(next);
+    if (!cancel && next.find((item) => item.id === id)?.text !== original) saveHistory(images, next);
+  };
+
   // 3D mode: a tap on the printed design picks the top text / image under it
   // (on the side that was tapped) and switches to editing it.
   const handleDesignTap = ({ side: tapped, x, y }) => {
@@ -2184,11 +2370,33 @@ export default function DesignPage() {
     }
   };
 
-  const cycleFont = () => {
-    if (!selectedText) return;
-    const i = ALL_FONTS.indexOf(selectedText.fontFamily);
-    pickFont(ALL_FONTS[(i + 1) % ALL_FONTS.length]);
+  // The toolbar's font button opens a list of every font (fixed-position,
+  // as the toolbar scrolls sideways and would clip it).
+  const [fontMenu, setFontMenu] = useState(null);
+  const toggleFontMenu = (e) => {
+    if (fontMenu) { setFontMenu(null); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    setFontMenu({ left: r.left, top: r.bottom + 6 });
   };
+  useEffect(() => {
+    if (!fontMenu) return undefined;
+    const close = (e) => { if (!e.target?.closest?.('[data-font-menu]')) setFontMenu(null); };
+    const onKey = (e) => { if (e.key === 'Escape') setFontMenu(null); };
+    const onScroll = () => setFontMenu(null);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [fontMenu]);
+  useEffect(() => { setFontMenu(null); }, [selectedId]); // eslint-disable-line react-hooks/set-state-in-effect
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -2333,7 +2541,7 @@ export default function DesignPage() {
   }, []);
 
   // Arriving from the home rack (/design/start?tab=…&hex=…): that product's
-  // tab with its classic model, front side, in the nearest of its colours.
+  // tab with its classic model (or &model=…), front side, in the nearest of its colours.
   // Applied after the draft is restored, so the pick wins over the draft.
   const rackPick = useRef(null);
   useEffect(() => {
@@ -2348,7 +2556,8 @@ export default function DesignPage() {
       // A one-off hand-over from the link, once everything has loaded.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       switchTab(pickTab);
-      setModelChoice({ ...(draft?.modelChoice && typeof draft.modelChoice === 'object' ? draft.modelChoice : {}), ...(pickCat.models ? { [pickTab]: pickCat.models[0].id } : {}) });
+      const pickModel = pickCat.models?.find((m) => m.id === searchParams.get('model')) ?? pickCat.models?.[0];
+      setModelChoice({ ...(draft?.modelChoice && typeof draft.modelChoice === 'object' ? draft.modelChoice : {}), ...(pickModel ? { [pickTab]: pickModel.id } : {}) });
     }
     if (!draft || pickCat) return;
     // A plain "open the constructor" link (/design/start) resumes the
@@ -2373,6 +2582,31 @@ export default function DesignPage() {
     const near = nearestColor(want.hex, colorOptions);
     if (near) setShirtColor(near.key);
   }, [loading, activeTab, colorOptions]);
+
+  // Opens a design hearted earlier (?fav=<id>, from the favourites page):
+  // its product, model, colour and both sides, after the draft is restored.
+  const favParam = searchParams.get('fav');
+  const openedFav = useRef(null);
+  useEffect(() => {
+    if (!favParam || !draftLoaded || loading || openedFav.current === favParam) return;
+    openedFav.current = favParam;
+    (async () => {
+      await useFavDesignStore.getState().load();
+      const fav = useFavDesignStore.getState().items.find((d) => d.id === favParam);
+      if (!fav || !CATEGORIES.some((c) => c.id === fav.tab)) {
+        toast(t('დიზაინი ვერ მოიძებნა'));
+        return;
+      }
+      setDesignsByTab((all) => ({ ...all, [fav.tab]: fav.designs }));
+      setHistoryByTab((all) => ({ ...all, [fav.tab]: { entries: [{ designs: fav.designs }], step: 0 } }));
+      if (fav.model) setModelChoice((all) => ({ ...all, [fav.tab]: fav.model }));
+      if (fav.color) setShirtColor(fav.color);
+      setSelectedId(null);
+      if (fav.tab !== activeTab) switchTab(fav.tab);
+    })();
+    // Once per link, when the draft and the products are in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [favParam, draftLoaded, loading]);
 
   // Saves the work in progress shortly after each change.
   useEffect(() => {
@@ -2728,6 +2962,39 @@ export default function DesignPage() {
     return { previewUrl, backPreviewUrl };
   }
 
+  // The heart: an empty product goes to favourites as before; a designed one
+  // is kept with its design (both sides, model, colour, preview) and can be
+  // reopened from the favourites page. A second click takes it out again.
+  async function onHeart() {
+    if (!hasDesignNow) {
+      if (orderProduct) toggleFav(orderProduct.id);
+      return;
+    }
+    if (favDesign) {
+      removeFavDesign(favDesign.id);
+      toast(t('რჩეულებიდან ამოიღე'));
+      return;
+    }
+    const key = favDesignKey;
+    const snapshot = { tab: activeTab, model: modelType, color: shirtColor, designs };
+    setHearting(true);
+    try {
+      const { previewUrl } = await capturePreviews(false);
+      addFavDesign({
+        id: `fd${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        key,
+        ...snapshot,
+        category: activeCat.category,
+        productId: orderProduct?.id ?? product?.id ?? null,
+        preview: await shrinkPreview(previewUrl),
+        createdAt: Date.now(),
+      });
+      toast(t('დიზაინი რჩეულებშია'));
+    } finally {
+      setHearting(false);
+    }
+  }
+
   async function handleAddToCart() {
     if (!orderProduct) return;
 
@@ -2814,10 +3081,6 @@ export default function DesignPage() {
   // No matching product (e.g. none added yet): the editor still opens on
   // the T-shirt tab; ordering stays off until admin adds products.
 
-  const unitPrice = orderProduct
-    ? priceOf(orderProduct)
-    : null;
-
   const flipCls =
     flipPhase === 'out'
       ? s.flipOut
@@ -2841,6 +3104,11 @@ export default function DesignPage() {
 
   const frontCount = visibleCount('front');
   const backCount = supportsBackPrint ? visibleCount('back') : 0;
+  // Both sides printed: TWO_SIDED_FEE more per item (also charged by the server).
+  const twoSided = frontCount > 0 && backCount > 0;
+  const unitPrice = orderProduct
+    ? priceOf(orderProduct) + (twoSided ? TWO_SIDED_FEE : 0)
+    : null;
 
   const designLabel =
     frontCount + backCount === 0
@@ -2894,6 +3162,11 @@ export default function DesignPage() {
   const totalText = unitPrice !== null ? formatPrice(unitPrice * quantity) : '—';
   const canOrder = !!orderProduct && !outOfStock;
   const isFav = !!orderProduct && favIds.includes(orderProduct.id);
+  // With a design on it the heart keeps the designed model (see onHeart).
+  const hasDesignNow = [frontDesign, ...(supportsBackPrint ? [backDesign] : [])].some((d) => d.images.length > 0 || d.textObjects.length > 0);
+  const favDesignKey = hasDesignNow ? historyKey({ tab: activeTab, model: modelType, color: shirtColor, designs }) : null;
+  const favDesign = favDesignKey ? favDesigns.find((d) => d.key === favDesignKey) : null;
+  const heartOn = hasDesignNow ? !!favDesign : isFav;
   const sizeText = oneSize ? t('ერთი ზომა') : selectedSize;
   const textValue = editingText ? editingText.text : textInput;
   const fontSizeNow = Math.round(selectedText?.fontSize ?? fontSize);
@@ -3008,66 +3281,56 @@ export default function DesignPage() {
     </div>
   );
 
-  const kidsList = (
-    <div className={s.kidsGrid}>
-      {kidsOptions.map((sz) => (
-        <button
-          key={sz}
-          type="button"
-          aria-pressed={selectedSize === sz}
-          className={`${s.sizeBtn} ${s.sizeBtnSm} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
-          onClick={() => {
-            setSize(sz);
-            setKidsOpen(false);
-          }}
-        >
-          {sz}
-        </button>
-      ))}
-    </div>
-  );
+  // Adults' / children's sizes: a switch above the size grid. Children's
+  // sizes show the age under the size; switching moves the chosen size to
+  // the same letter on the other list (M ↔ M (8–9 წ.)).
+  const kidsLetter = (sz) => String(sz).replace(/\s*\(.*\)\s*$/, '');
+  const kidsAge = (sz) => String(sz).match(/\(([^)]*)\)/)?.[1] ?? '';
+  const showKids = isKidsSize;
+  const switchSizeList = (kids) => {
+    if (kids === showKids) return;
+    const letter = kidsLetter(selectedSize);
+    if (kids) {
+      setSize(kidsOptions.find((k) => kidsLetter(k) === letter) ?? kidsOptions[0]);
+    } else {
+      setSize(sizeOptions.includes(letter) ? letter : sizeOptions[Math.floor((sizeOptions.length - 1) / 2)]);
+    }
+  };
+  const gridSizes = showKids ? kidsOptions : sizeOptions;
 
   const sizePicker = orderProduct && sizeOptions.length > 0 && (
     <div className={s.block}>
       <div className={`${s.blockHead} ${s.blockHeadRow}`}>
-        <span><b>{t(GEO.size)}</b> <span>{selectedSize}</span></span>
-        {!isMobile && kidsOptions.length > 0 && (
-          <div className={s.kidsWrap}>
-            <button
-              type="button"
-              aria-expanded={kidsOpen}
-              className={`${s.kidsToggle} ${isKidsSize ? s.kidsToggleOn : ''}`}
-              onClick={() => setKidsOpen((v) => !v)}
-            >
-              {t('ბავშვის ზომები')}
-              {kidsOpen ? MORE_ICONS.chevronUp : MORE_ICONS.chevronDown}
+        <span><b>{t(GEO.size)}</b> <span>{showKids ? `${kidsLetter(selectedSize)} · ${kidsAge(selectedSize)}` : selectedSize}</span></span>
+        {kidsOptions.length > 0 && (
+          <div className={s.sizeSwitch} role="group" aria-label={t('ზომები')}>
+            <button type="button" aria-pressed={!showKids} className={!showKids ? s.sizeSwitchOn : ''} onClick={() => switchSizeList(false)}>
+              {t('დიდები')}
             </button>
-            {kidsOpen && <div className={s.kidsPop}>{kidsList}</div>}
+            <button type="button" aria-pressed={showKids} className={showKids ? s.sizeSwitchOn : ''} onClick={() => switchSizeList(true)}>
+              {t('ბავშვები')}
+            </button>
           </div>
         )}
       </div>
-      {sizeOptions.length > 1 && (
+      {(gridSizes.length > 1 || showKids) && (
         <div className={s.sizeGrid}>
-          {sizeOptions.map((sz) => (
+          {gridSizes.map((sz) => (
             <button
               key={sz}
               type="button"
               aria-pressed={selectedSize === sz}
-              className={`${s.sizeBtn} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
+              className={`${s.sizeBtn} ${showKids ? s.sizeBtnKids : ''} ${selectedSize === sz ? s.sizeBtnActive : ''}`}
               onClick={() => setSize(sz)}
             >
-              {sz}
+              {showKids ? (
+                <>
+                  <span>{kidsLetter(sz)}</span>
+                  <small>{kidsAge(sz)}</small>
+                </>
+              ) : sz}
             </button>
           ))}
-        </div>
-      )}
-      {isMobile && kidsOptions.length > 0 && (
-        <div className={`${s.kidsAccordion} ${isKidsSize ? s.kidsToggleOn : ''}`}>
-          <button type="button" aria-expanded={kidsOpen} onClick={() => setKidsOpen((v) => !v)}>
-            {t('ბავშვის ზომები')}
-            {kidsOpen ? MORE_ICONS.chevronUp : MORE_ICONS.chevronDown}
-          </button>
-          {kidsOpen && kidsList}
         </div>
       )}
     </div>
@@ -3190,7 +3453,7 @@ export default function DesignPage() {
                 type="button"
                 className={s.rotateBtn}
                 title={t('90°-ით მობრუნება')}
-                onClick={() => updateText(selectedText.id, { rotation: nextRightAngle(selectedText.rotation) })}
+                onClick={() => updateText(selectedText.id, turnedAboutCenter('text', selectedText, nextRightAngle(selectedText.rotation)))}
               >
                 {ICONS.rotate}
                 {selectedText.rotation ?? 0}°
@@ -3349,7 +3612,7 @@ export default function DesignPage() {
               type="button"
               className={s.rotateBtn}
               title={t('90°-ით მობრუნება')}
-              onClick={() => updateImage(selectedImage.id, { rotation: nextRightAngle(selectedImage.rotation) })}
+              onClick={() => updateImage(selectedImage.id, turnedAboutCenter('image', selectedImage, nextRightAngle(selectedImage.rotation)))}
             >
               {ICONS.rotate}
               {selectedImage.rotation ?? 0}°
@@ -3563,11 +3826,12 @@ export default function DesignPage() {
       {!isMobile && orderProduct && (
         <button
           type="button"
-          className={`${s.favBtn} ${isFav ? s.favOn : ''}`}
-          aria-pressed={isFav}
+          className={`${s.favBtn} ${heartOn ? s.favOn : ''}`}
+          aria-pressed={heartOn}
+          disabled={hearting}
           aria-label={t('რჩეულები')}
           title={t('რჩეულები')}
-          onClick={() => toggleFav(orderProduct.id)}
+          onClick={onHeart}
         >
           {MORE_ICONS.heart}
         </button>
@@ -3724,6 +3988,8 @@ export default function DesignPage() {
                           is3DProduct={is3D}
                           is3DMode={is3DMode}
                           onSelect={() => selectObject(node.id, 'text')}
+                          editing={textEdit?.id === node.id}
+                          onEdit={(konvaNode) => startTextEdit(node, konvaNode)}
                           onDelete={deleteSelectedObject}
                           onChange={(newProps, opts) => {
                             setTextObjects((prev) => {
@@ -3737,6 +4003,15 @@ export default function DesignPage() {
                     )}
                 </Layer>
               </Stage>
+              {textEdit && (
+                <InlineTextEditor
+                  edit={textEdit}
+                  node={textObjects.find((item) => item.id === textEdit.id)}
+                  is3DProduct={is3D}
+                  onInput={(value) => setTextObjects((prev) => prev.map((item) => (item.id === textEdit.id ? { ...item, text: value } : item)))}
+                  onFinish={finishTextEdit}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -3965,9 +4240,27 @@ export default function DesignPage() {
           <div className={s.left}>
             {stageView}
 
+            {canEdit && selectedText && fontMenu && (
+              <div className={s.fontMenu} data-font-menu role="listbox" style={{ left: fontMenu.left, top: fontMenu.top }}>
+                {ALL_FONTS.map((family) => (
+                  <button
+                    key={family}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedText.fontFamily === family}
+                    className={selectedText.fontFamily === family ? s.fontMenuOn : undefined}
+                    style={{ fontFamily: `'${family}'` }}
+                    onClick={() => { pickFont(family); setFontMenu(null); }}
+                  >
+                    {fontLabel(family)}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {canEdit && selectedText && (
               <div className={s.contextBar}>
-                <button type="button" className={s.ctxPill} title={t('შრიფტის შეცვლა')} onClick={cycleFont}>
+                <button type="button" data-font-menu className={`${s.ctxPill} ${fontMenu ? s.ctxPillOn : ''}`} title={t('შრიფტის შეცვლა')} aria-haspopup="listbox" aria-expanded={!!fontMenu} onClick={toggleFontMenu}>
                   {fontLabel(selectedText.fontFamily ?? 'Arial')}
                   <TIcon name="chevron-down" size={12} stroke={2.4} />
                 </button>
@@ -3980,7 +4273,7 @@ export default function DesignPage() {
                   type="button"
                   className={s.ctxPill}
                   title={t('90°-ით მობრუნება')}
-                  onClick={() => updateText(selectedText.id, { rotation: nextRightAngle(selectedText.rotation) })}
+                  onClick={() => updateText(selectedText.id, turnedAboutCenter('text', selectedText, nextRightAngle(selectedText.rotation)))}
                 >
                   {ICONS.rotate}
                   {selectedText.rotation ?? 0}°
@@ -4019,7 +4312,7 @@ export default function DesignPage() {
                   type="button"
                   className={s.ctxPill}
                   title={t('90°-ით მობრუნება')}
-                  onClick={() => updateImage(selectedImage.id, { rotation: nextRightAngle(selectedImage.rotation) })}
+                  onClick={() => updateImage(selectedImage.id, turnedAboutCenter('image', selectedImage, nextRightAngle(selectedImage.rotation)))}
                 >
                   {ICONS.rotate}
                   {selectedImage.rotation ?? 0}°
@@ -4069,7 +4362,12 @@ export default function DesignPage() {
                 <h1 className={s.title}>{t(activeCat.label)}</h1>
                 <div className={s.muted}>{t('შენი დიზაინით')}</div>
               </div>
-              <div className={s.price}>{unitPrice !== null ? formatPrice(unitPrice) : '—'}</div>
+              <div>
+                <div className={s.price}>{unitPrice !== null ? formatPrice(unitPrice) : '—'}</div>
+                {twoSided && unitPrice !== null && (
+                  <div className={s.twoSidedNote}>{t('ორმხრივი ბეჭდვა')} +{formatPrice(TWO_SIDED_FEE)}</div>
+                )}
+              </div>
             </div>
 
             {productPicker}
@@ -4086,7 +4384,21 @@ export default function DesignPage() {
                 <span className={s.designIcon}>{MORE_ICONS.brush}</span>
                 <span className={s.designHeadText}>
                   <b>{t('დაამატე შენი დიზაინი')}</b>
-                  <span>{t('დიზაინი')} – {designLabel}</span>
+                  {frontCount + backCount === 0 ? (
+                    <span className={s.designSummary}>{t('ჯერ არაფერი დაგიმატებიათ')}</span>
+                  ) : (
+                    <span className={s.designSummary}>
+                      {t('თქვენ მიერ დამატებულია')}
+                      <em className={s.designCount}>{frontCount + backCount}</em>
+                      {t('ელემენტი')}
+                      {frontCount > 0 && (
+                        <i className={s.designSide}>{t('წინა')} <b>{frontCount}</b></i>
+                      )}
+                      {backCount > 0 && (
+                        <i className={s.designSide}>{t('უკანა')} <b>{backCount}</b></i>
+                      )}
+                    </span>
+                  )}
                 </span>
                 {designOpen ? MORE_ICONS.chevronUp : MORE_ICONS.chevronDown}
               </button>

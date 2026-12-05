@@ -2,6 +2,7 @@ import { Icon } from '../lib/icons';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import useCartStore from '../store/cartStore';
 import useFavStore from '../store/favStore';
+import useFavDesignStore from '../store/favDesignStore';
 import { useAuth } from '../context/auth-context';
 import UserMenu from './UserMenu';
 import logo from '../assets/prenta/logo_prenta.webp';
@@ -17,7 +18,7 @@ export default function Navbar() {
   // Phones: the links, language and theme live in a menu behind ☰.
   const [menuOpen, setMenuOpen] = useState(false);
   const cartCount = useCartStore((st) => st.items.reduce((sum, it) => sum + (it.quantity || 1), 0));
-  const favCount = useFavStore((st) => st.ids.length);
+  const favCount = useFavStore((st) => st.ids.length) + useFavDesignStore((st) => st.items.length);
   const { pathname } = useLocation();
   const { isAuthenticated } = useAuth();
 

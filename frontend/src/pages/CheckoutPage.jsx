@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import api, { getErrorMessage } from '../lib/api';
 import useCartStore from '../store/cartStore';
 import { useAuth } from '../context/auth-context';
-import { kidsSizesFor, money, priceOf, shippingFor } from '../lib/catalog';
+import { itemUnitPrice, kidsSizesFor, money, priceOf, shippingFor } from '../lib/catalog';
 import s from './storefront.module.css';
 import BackLink from '../components/BackLink';
 import PaymentMarks from '../components/PaymentMarks';
@@ -191,7 +191,7 @@ export default function CheckoutPage() {
   // The server's delivery method: 'tbilisi' | 'region' | 'pickup'.
   const delivery = form.method === 'pickup' ? 'pickup' : form.zone;
   const cur = settings.currency || '₾';
-  const subtotal = items.reduce((sum, it) => sum + (it.basePrice || 0) * (it.quantity || 1), 0);
+  const subtotal = items.reduce((sum, it) => sum + itemUnitPrice(it) * (it.quantity || 1), 0);
   // Fees, threshold and pickup text come from the server; until they arrive
   // nothing is guessed (no built-in fee flashes first).
   const known = settings.shippingFee !== undefined;
@@ -464,7 +464,7 @@ export default function CheckoutPage() {
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {it.productName ? productName(it.productName, lang) : t('ჩემი დიზაინი')} × {it.quantity || 1}
                     </span>
-                    <span>{money((it.basePrice || 0) * (it.quantity || 1), cur)}</span>
+                    <span>{money(itemUnitPrice(it) * (it.quantity || 1), cur)}</span>
                   </div>
                   {hasBadSize(it) && (
                     <label className={s.summaryRow} style={{ color: '#C8395A', fontSize: 13 }}>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/auth-context';
 import api from '../lib/api';
 import useFavStore from '../store/favStore';
+import useFavDesignStore from '../store/favDesignStore';
 
 const same = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
 
@@ -17,6 +18,11 @@ export default function FavoritesSync() {
   const saved = user?.favorites;
   const ids = useFavStore((st) => st.ids);
   const [shopIds, setShopIds] = useState(null);
+
+  // Hearted designs live in this browser only (see favDesignStore).
+  useEffect(() => {
+    useFavDesignStore.getState().load();
+  }, []);
 
   useEffect(() => {
     api.get('/api/products')

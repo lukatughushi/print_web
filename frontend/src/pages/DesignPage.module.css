@@ -669,60 +669,11 @@
   padding: 0 18px;
 }
 
-.sizeBtnSm {
-  height: 44px;
-  font-size: 13px;
-}
-
 .sizeBtnActive,
 .sizeBtnActive:hover {
   border-color: var(--bd-16283f);
   background: var(--bg-16283f);
   color: #fff !important;
-}
-
-.kidsWrap {
-  position: relative;
-}
-
-.kidsToggle {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 0 14px;
-  border: 1px solid var(--bd-ede3dc);
-  border-radius: 10px;
-  background: var(--bg-fff);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.kidsToggle svg {
-  color: var(--tx-5a6b7e);
-}
-
-.kidsToggleOn {
-  border-color: var(--bd-16283f) !important;
-}
-
-.kidsPop {
-  position: absolute;
-  right: 0;
-  top: 46px;
-  z-index: 8;
-  width: 300px;
-  padding: 10px;
-  border: 1px solid var(--bd-ede3dc);
-  border-radius: 14px;
-  background: var(--bg-fff);
-  box-shadow: 0 16px 40px rgba(22, 40, 63, 0.14);
-}
-
-.kidsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
 }
 
 /* "Add your design" card */
@@ -1716,30 +1667,6 @@
   color: var(--m-muted);
 }
 
-.kidsAccordion {
-  overflow: hidden;
-  border: 1px solid var(--m-line);
-  border-radius: 12px;
-}
-
-.kidsAccordion > button {
-  width: 100%;
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 16px;
-  border: 0;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.kidsAccordion .kidsGrid {
-  gap: 8px;
-  padding: 0 12px 12px;
-}
-
 .qtyRow {
   display: flex;
   align-items: center;
@@ -2001,4 +1928,147 @@
 .modalGhost:disabled,
 .modalPrimary:disabled {
   opacity: 0.5;
+}
+
+/* Font list under the toolbar's font button */
+.ctxPillOn {
+  background: var(--bg-fbf7f4);
+}
+
+.fontMenu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--bg-fff);
+  box-shadow: 0 10px 28px rgba(22, 40, 63, 0.18);
+}
+
+.fontMenu button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fontMenu button:hover {
+  background: var(--bg-fbf7f4);
+}
+
+.fontMenu .fontMenuOn {
+  background: #EF5F79;
+  color: #fff;
+}
+
+/* Adults' / children's sizes switch (size block header) */
+.sizeSwitch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--bd-ede3dc);
+  border-radius: 10px;
+  background: var(--bg-fff);
+}
+
+.sizeSwitch button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.sizeSwitch .sizeSwitchOn {
+  background: var(--bg-16283f);
+  color: #fff;
+}
+
+/* Children's size: letter with the age underneath */
+.sizeBtnKids {
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.sizeBtnKids small {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.mSheet .sizeBtnKids {
+  height: 56px;
+}
+
+/* "Add your design" card: what has been added so far */
+.designHeadText .designSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--tx-5a6b7e);
+}
+
+.designCount {
+  min-width: 24px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #EF5F79;
+  color: #fff;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.designSide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--bd-ede3dc);
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.designSide:first-of-type {
+  margin-left: 4px;
+}
+
+.designSide b {
+  color: #EF5F79;
+  font-size: 12px;
+}
+
+/* "+5 ₾ two-sided print" under the price */
+.twoSidedNote {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #EF5F79;
+  text-align: right;
 }

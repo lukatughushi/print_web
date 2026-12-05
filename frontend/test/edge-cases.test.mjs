@@ -27,6 +27,19 @@ describe('money and prices', () => {
     assert.equal(catalog.money(1e6, '$'), `1000000${NBSP}$`);
   });
 
+  test('two-sided print fee: both sides visible, hidden layers, junk', () => {
+    const front = { images: [{ id: 1 }], texts: [] };
+    assert.equal(catalog.isTwoSided({ ...front, back: { texts: [{ id: 2 }] } }), true);
+    assert.equal(catalog.isTwoSided(JSON.stringify({ ...front, back: { images: [{ id: 2 }] } })), true);
+    assert.equal(catalog.isTwoSided(front), false, 'front only');
+    assert.equal(catalog.isTwoSided({ images: [], texts: [], back: { texts: [{ id: 2 }] } }), false, 'back only');
+    assert.equal(catalog.isTwoSided({ ...front, back: { texts: [{ id: 2, visible: false }] } }), false, 'hidden back layer');
+    assert.equal(catalog.isTwoSided('{bad json'), false);
+    assert.equal(catalog.isTwoSided(null), false);
+    assert.equal(catalog.itemUnitPrice({ basePrice: 29, canvasJson: { ...front, back: { texts: [{}] } } }), 29 + catalog.TWO_SIDED_FEE);
+    assert.equal(catalog.itemUnitPrice({ basePrice: 29 }), 29);
+  });
+
   test('price of odd products', () => {
     assert.equal(catalog.priceOf({ price: 0, basePrice: 10 }), 0, 'a free product stays free');
     assert.equal(catalog.priceOf({ price: '12.5' }), 12.5);
@@ -163,11 +176,12 @@ describe('editor helpers', () => {
   test('rack garment → constructor link: tab, colour, junk input', () => {
     const link = heroRack.constructorLink;
     assert.equal(link({ model: 'hoodie-zip', hex: '#C8323C' }), '/design/start?tab=zip_hoodie&hex=%23c8323c');
-    assert.equal(link({ model: 'polo-ls' }), '/design/start?tab=polo');
+    assert.equal(link({ model: 'polo-ls' }), '/design/start?tab=polo&model=polo_long');
+    assert.equal(link({ model: 'bomber' }), '/design/start?tab=bomber');
     assert.equal(link({ model: 'tshirt', hex: 'red' }), '/design/start?tab=tshirt', 'a bad colour is left out');
     assert.equal(link({ model: 'spaceship' }), '/design/start');
     assert.equal(link(null), '/design/start');
-    for (const it of heroRack.RACK) assert.match(link(it), /\?tab=\w+$/, it.model);
+    for (const it of heroRack.RACK) assert.match(link(it), /\?tab=\w+(&model=\w+)?$/, it.model);
   });
 
   test('stacking: ties keep insertion order, no input is empty', () => {
