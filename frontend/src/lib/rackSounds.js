@@ -2,9 +2,9 @@
 // files): sleigh bells jingling while the garments are on their way, then a
 // soft whoosh as each one slides in.
 //
-// Browsers only allow sound after the visitor has interacted with the site
-// (a click or tap, e.g. on an earlier page). Without that the sounds simply
-// don't play; nothing is queued for later.
+// Browsers usually allow sound only after the visitor has interacted with
+// the site (a click, tap or key, e.g. on an earlier page). Until then
+// unlock() waits for that first interaction.
 
 const VOLUME = 0.22;
 
@@ -24,7 +24,6 @@ export function createRackSounds() {
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
   const ready = () => ctx.state === 'running';
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
   // A single small bell: a few inharmonic partials ringing out fast.
   const bell = (at, pitch, level, out) => {
@@ -57,17 +56,17 @@ export function createRackSounds() {
     src.start(at, Math.random() * 0.8, 0.09);
   };
 
-  let bells = null, stopped = false, closed = false;
+  let bells = null, closed = false, unlockOff = null;
   const PITCHES = [2350, 2620, 2960, 3140];
 
   return {
-    /** Sleigh bells, shaken in a trotting rhythm until bellsStop(). */
-    bellsStart() {
-      if (bells || closed) return;
-      if (!ready()) {
-        ctx.resume().then(() => { if (ready() && !closed && !stopped) this.bellsStart(); }).catch(() => {});
-        return;
-      }
+    /**
+     * Sleigh bells, shaken in a trotting rhythm until bellsStop() — and at
+     * most `maxSeconds`, so they never loop on (e.g. in a background tab).
+     */
+    bellsStart(maxSeconds = 4) {
+      if (bells || closed || !ready()) return;
+      const until = ctx.currentTime + maxSeconds;
       const bus = ctx.createGain();
       bus.gain.setValueAtTime(0, ctx.currentTime);
       bus.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.6);
@@ -75,7 +74,8 @@ export function createRackSounds() {
       let next = ctx.currentTime + 0.05;
       let beat = 0;
       const schedule = () => {
-        while (next < ctx.currentTime + 0.3) {
+        if (next >= until) { this.bellsStop(); return; }
+        while (next < ctx.currentTime + 0.3 && next < until) {
           // Trot: a strong shake, a lighter one, repeat.
           const strong = beat % 2 === 0;
           const n = strong ? 4 : 2;
@@ -93,7 +93,6 @@ export function createRackSounds() {
     },
     /** Fades the bells out. */
     bellsStop() {
-      stopped = true;
       if (!bells) return;
       const { bus, timer } = bells;
       bells = null;
@@ -102,6 +101,33 @@ export function createRackSounds() {
       bus.gain.setValueAtTime(bus.gain.value, now);
       bus.gain.linearRampToValueAtTime(0, now + 0.9);
       setTimeout(() => { clearInterval(timer); bus.disconnect(); }, 1000);
+    },
+    /**
+     * Calls `cb` once sound can play: at once if the browser allows it now,
+     * otherwise at the visitor's first click, tap or key press.
+     */
+    unlock(cb) {
+      let done = false;
+      const fire = () => {
+        if (done || closed || !ready()) return;
+        done = true;
+        unlockOff?.();
+        cb();
+      };
+      if (ready()) { fire(); return; }
+      ctx.resume().then(fire).catch(() => {});
+      const onGesture = () => { ctx.resume().then(fire).catch(() => {}); };
+      const events = ['pointerdown', 'keydown', 'touchend'];
+      events.forEach((e) => window.addEventListener(e, onGesture, { capture: true, passive: true }));
+      unlockOff = () => {
+        events.forEach((e) => window.removeEventListener(e, onGesture, { capture: true }));
+        unlockOff = null;
+      };
+    },
+    /** A short burst of bells (a greeting when sound comes on late). */
+    jingle(seconds = 1.4) {
+      this.bellsStart();
+      setTimeout(() => this.bellsStop(), seconds * 1000);
     },
     /** A soft whoosh `delay` seconds from now (a garment sliding in). */
     whoosh(delay = 0, level = 1) {
@@ -125,6 +151,7 @@ export function createRackSounds() {
     },
     close() {
       closed = true;
+      unlockOff?.();
       if (bells) clearInterval(bells.timer);
       bells = null;
       setTimeout(() => ctx.close().catch(() => {}), 1200);

@@ -43,7 +43,7 @@ export default function HeroRack({ className, label }) {
     if (!el) return undefined;
     let cleanup = null;
     let dead = false;
-    let fadeTimer = 0, goTimer = 0, sounds = null;
+    let fadeTimer = 0, goTimer = 0, sounds = null, entered = false;
     const start = () => {
       Promise.all([
         import('../lib/rackHero'),
@@ -52,9 +52,12 @@ export default function HeroRack({ className, label }) {
         if (dead) return;
         const items = rackItems(designs.map((d) => ({ ...d, url: assetUrl(`/api/files/${d.image}`) })));
         // New Year mode: sleigh bells while the garments are on their way.
+        // If the browser holds sound back until the visitor's first click,
+        // that click brings the bells (or a short jingle, if the garments
+        // are already in).
         if (festive) {
           sounds = createRackSounds();
-          sounds?.bellsStart();
+          sounds?.unlock(() => (entered ? sounds.jingle() : sounds.bellsStart()));
         }
         cleanup = mountRack(el, {
           items,
@@ -64,6 +67,7 @@ export default function HeroRack({ className, label }) {
           onEnter: () => {
             // Bells fade; each garment whooshes in as it slides (rackHero:
             // the first starts 0.5 s after this, then one every 0.2 s).
+            entered = true;
             if (sounds) {
               sounds.bellsStop();
               items.forEach((_, i) => sounds.whoosh(0.45 + i * 0.2, 0.55));

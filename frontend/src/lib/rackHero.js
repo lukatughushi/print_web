@@ -401,12 +401,9 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
     slots.forEach((s) => { s.g.visible = false; });
   };
 
-  let raf = 0, visible = true, clock = 0, prev = performance.now(), enterT = -1, started = false, errored = false;
+  let raf = 0, tmo = 0, visible = true, clock = 0, prev = performance.now(), enterT = -1, started = false, errored = false;
   let camX = 0, panPhase = 0;
-  const step = () => {
-    const nowMs = performance.now();
-    const dt = Math.min(0.05, (nowMs - prev) / 1000);
-    prev = nowMs;
+  const step = (dt, draw) => {
     clock += dt;
     const t = clock;
     garland?.update(t);
@@ -495,18 +492,46 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
       });
     }
     slots.forEach((s) => { s.pivot.rotation.z = s.sway + Math.sin(t * 1.1 + s.seed) * 0.012; });
-    r.render(scene, cam);
+    if (draw) r.render(scene, cam);
+  };
+
+  // The entrance runs to the end even in a background tab: there the browser
+  // stops animation frames, so a slow timer catches the scene up in small
+  // steps (without drawing). Once the garments have settled, a hidden tab
+  // simply waits; the scene is drawn again when the tab comes back.
+  const settled = () => enterT >= 0 && clock > enterT + STAGGER * slots.length + 2.5;
+  const advance = () => {
+    const nowMs = performance.now();
+    const hidden = document.hidden;
+    let left = Math.min(hidden ? 4 : 0.05, (nowMs - prev) / 1000);
+    prev = nowMs;
+    while (left > 1e-4) {
+      const d = Math.min(0.05, left);
+      left -= d;
+      step(d, !hidden && left <= 1e-4);
+    }
+  };
+  const schedule = () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(tmo);
+    raf = tmo = 0;
+    if (dead || !visible) return;
+    if (!document.hidden) raf = requestAnimationFrame(loop);
+    else if (!settled()) tmo = setTimeout(loop, 100);
   };
   const loop = () => {
-    raf = visible ? requestAnimationFrame(loop) : 0;
-    try { step(); } catch (e) { if (!errored) { errored = true; console.error('rack loop', e); } }
+    raf = tmo = 0;
+    try { advance(); } catch (e) { if (!errored) { errored = true; console.error('rack loop', e); } }
+    schedule();
   };
   loop();
+  const onVis = () => { if (!document.hidden) prev = performance.now() - 16; schedule(); };
+  document.addEventListener('visibilitychange', onVis);
 
   // Pause while the hero is scrolled out of view.
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (visible && !raf) { prev = performance.now(); raf = requestAnimationFrame(loop); }
+    if (visible && !raf && !tmo) { prev = performance.now(); schedule(); }
   });
   io.observe(el);
 
@@ -534,7 +559,8 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
           if (dead) return;
           build(g.scene, list[i]);
           // One garment per frame, so the page doesn't stall.
-          if (i < list.length - 1) await new Promise((res) => requestAnimationFrame(res));
+          // (A background tab gets no frames, so a timer stands in there.)
+          if (i < list.length - 1) await new Promise((res) => (document.hidden ? setTimeout(res, 0) : requestAnimationFrame(res)));
         }
       } catch (e) {
         console.warn('rack model', id, e);
@@ -549,6 +575,8 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
     dead = true;
     clearTimeout(touchTimer);
     cancelAnimationFrame(raf);
+    clearTimeout(tmo);
+    document.removeEventListener('visibilitychange', onVis);
     ro.disconnect();
     io.disconnect();
     r.domElement.removeEventListener('pointermove', pm);
