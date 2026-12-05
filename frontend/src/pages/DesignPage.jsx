@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Stage, Layer, Image as KonvaImage, Text, Rect, Transformer, Group, Circle, Line } from 'react-konva';
 import useImage from 'use-image';
@@ -758,13 +759,17 @@ function textScreenBox(konvaNode) {
   const stage = konvaNode?.getStage();
   if (!stage) return null;
   const rect = stage.container().getBoundingClientRect();
-  const css = rect.width / (stage.width() || 1);
+  // Over the 3D model the stage is scaled to the print area, not always
+  // evenly: across and down are measured apart.
+  const cssX = rect.width / (stage.width() || 1);
+  const cssY = rect.height / (stage.height() || 1);
   const corner = konvaNode.getAbsoluteTransform().point({ x: 0, y: 0 });
   const layerScale = konvaNode.getLayer()?.getAbsoluteScale().x || 1;
   return {
-    left: rect.left + corner.x * css,
-    top: rect.top + corner.y * css,
-    unit: layerScale * css,
+    left: rect.left + corner.x * cssX,
+    top: rect.top + corner.y * cssY,
+    unit: layerScale * cssY,
+    stretch: cssX / cssY,
   };
 }
 
@@ -780,7 +785,7 @@ function widestLine(lines, font, spacing, size) {
  * on the 3D model too); Enter or a click outside finishes (Shift+Enter adds
  * a line), Escape puts the old text back.
  */
-function InlineTextEditor({ edit, node, is3DProduct, onInput, onFinish }) {
+function InlineTextEditor({ edit, node, onInput, onFinish }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -806,13 +811,12 @@ function InlineTextEditor({ edit, node, is3DProduct, onInput, onFinish }) {
   const style = node.fontStyle === 'italic' ? 'italic' : 'normal';
   const lines = String(node.text ?? '').split('\n');
   const widest = widestLine(lines, `${style} ${weight} ${size}px '${node.fontFamily || 'sans-serif'}'`, spacing, size);
-  // Light text gets a dark backdrop and dark text a light one (on the 3D
-  // model the printed text stays visible under the box).
-  const hex = String(node.fill || '#000000').replace('#', '');
-  const lum = hex.length >= 6 ? (0.299 * parseInt(hex.slice(0, 2), 16) + 0.587 * parseInt(hex.slice(2, 4), 16) + 0.114 * parseInt(hex.slice(4, 6), 16)) / 255 : 0;
-  const backdrop = is3DProduct ? (lum > 0.6 ? 'rgba(22,40,63,0.88)' : 'rgba(255,255,255,0.92)') : 'transparent';
+  // The box itself is invisible: the customer types into the text on the
+  // garment (it updates live); only the caret and a selection show here.
 
-  return (
+  // On the page itself: the editor overlay over the 3D model is scaled with
+  // CSS, which would move and shrink a fixed box placed inside it.
+  return createPortal(
     <textarea
       ref={ref}
       value={node.text ?? ''}
@@ -831,16 +835,14 @@ function InlineTextEditor({ edit, node, is3DProduct, onInput, onFinish }) {
         top: edit.box.top,
         width: Math.ceil(widest + size * 0.6),
         height: Math.ceil(lines.length * size * lineHeight + 4),
-        transform: `rotate(${node.rotation ?? 0}deg) scale(${node.textScaleX ?? 1}, ${node.textScaleY ?? 1})`,
+        transform: `scale(${edit.box.stretch ?? 1}, 1) rotate(${node.rotation ?? 0}deg) scale(${node.textScaleX ?? 1}, ${node.textScaleY ?? 1})`,
         transformOrigin: '0 0',
         margin: 0,
         padding: 0,
         border: 'none',
-        outline: '1.5px dashed #EF5F79',
-        outlineOffset: 2,
-        borderRadius: 2,
-        background: backdrop,
-        color: node.fill || '#000',
+        outline: 'none',
+        background: 'transparent',
+        color: 'transparent',
         caretColor: '#EF5F79',
         font: `${style} ${weight} ${size}px/${lineHeight} '${node.fontFamily || 'sans-serif'}'`,
         letterSpacing: `${spacing}px`,
@@ -849,7 +851,8 @@ function InlineTextEditor({ edit, node, is3DProduct, onInput, onFinish }) {
         resize: 'none',
         zIndex: 50,
       }}
-    />
+    />,
+    document.body,
   );
 }
 
@@ -1289,6 +1292,8 @@ export default function DesignPage() {
   const stageRef =
     useRef(null);
 
+  // Set by the 3D viewer: pictures of the whole model without turning it.
+  const snapshotRef = useRef(null);
   const viewerRef =
     useRef(null);
 
@@ -2879,7 +2884,11 @@ export default function DesignPage() {
         ? viewerRef.current?.querySelector('canvas')
         : null;
 
-      if (glCanvas) {
+      if (glCanvas && snapshotRef.current) {
+        // Drawn out of sight: the view the customer has doesn't move.
+        if (hasBackDesign) backPreviewUrl = snapshotRef.current('back', snapshot3D);
+        previewUrl = snapshotRef.current('front', snapshot3D);
+      } else if (glCanvas) {
         // On 3D garments the artwork lives on the print textures and
         // the Konva nodes are invisible hit-areas, so snapshot the 3D view.
         // Turn the camera first (the damped return takes ~1s).
@@ -3904,6 +3913,7 @@ export default function DesignPage() {
                   backDesignRev={backDesignRev}
                   printSide={editSide}
                   onUnavailable={() => setGlFailed(true)}
+                  snapshotRef={snapshotRef}
                   onDesignTap={handleDesignTap}
                   showPrintArea={showArea}
                 />
@@ -4030,7 +4040,6 @@ export default function DesignPage() {
                 <InlineTextEditor
                   edit={textEdit}
                   node={textObjects.find((item) => item.id === textEdit.id)}
-                  is3DProduct={is3D}
                   onInput={(value) => setTextObjects((prev) => prev.map((item) => (item.id === textEdit.id ? { ...item, text: value } : item)))}
                   onFinish={finishTextEdit}
                 />

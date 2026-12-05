@@ -1,10 +1,11 @@
 /**
  * "Into the wishlist" animation: a picture of the product lifts off `fromEl`
  * (the 3D viewer), arcs over to the navbar's favourites heart and drops into
- * it; the heart then gives a small bounce. Without a visible heart, or with
+ * it; the heart then gives a small bounce. `picture` is an image URL, or
+ * an element to copy as it looks (a shop card's tinted product picture). Without a visible heart, or with
  * reduced motion, only the bounce (or nothing) plays.
  */
-export function flyToWishlist(fromEl, src) {
+export function flyToWishlist(fromEl, picture) {
   if (typeof document === 'undefined') return;
   const heart = [...document.querySelectorAll('a[href="/shop?fav=1"]')].find((a) => a.getClientRects().length > 0);
   const bounce = () => heart?.animate(
@@ -12,7 +13,7 @@ export function flyToWishlist(fromEl, src) {
     { duration: 450, easing: 'ease-out' },
   );
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (!heart || !fromEl || !src || still) { bounce(); return; }
+  if (!heart || !fromEl || !picture || still) { bounce(); return; }
 
   const from = fromEl.getBoundingClientRect();
   const to = heart.getBoundingClientRect();
@@ -22,9 +23,18 @@ export function flyToWishlist(fromEl, src) {
   const dx = to.left + to.width / 2 - (x0 + size / 2);
   const dy = to.top + to.height / 2 - (y0 + size / 2);
 
-  const img = document.createElement('img');
-  img.src = src;
-  img.alt = '';
+  let img;
+  if (typeof picture === 'string') {
+    img = document.createElement('img');
+    img.src = picture;
+    img.alt = '';
+  } else {
+    img = document.createElement('div');
+    const copy = picture.cloneNode(true);
+    Object.assign(copy.style, { width: '100%', height: '100%', transform: 'none' });
+    img.appendChild(copy);
+    img.style.overflow = 'hidden';
+  }
   img.setAttribute('aria-hidden', 'true');
   Object.assign(img.style, {
     position: 'fixed', left: `${x0}px`, top: `${y0}px`, width: `${size}px`, height: `${size}px`,

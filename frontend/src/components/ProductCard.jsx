@@ -11,6 +11,7 @@ import {
 } from '../lib/catalog';
 import useCartStore from '../store/cartStore';
 import useFavStore from '../store/favStore';
+import { flyToWishlist } from '../lib/flyToWishlist';
 import s from './ProductCard.module.css';
 import { useI18n } from '../i18n/i18n-context';
 import { productName } from '../i18n/products';
@@ -119,7 +120,14 @@ export default function ProductCard({ product, currency = '₾' }) {
       <button
         type="button"
         className={`${s.fav} ${fav ? s.favOn : ''}`}
-        onClick={() => toggleFav(product.id)}
+        onClick={(e) => {
+          // Adding: the product picture flies into the navbar heart.
+          if (!fav) {
+            const tile = e.currentTarget.closest('article')?.querySelector('a');
+            flyToWishlist(tile, tile?.firstElementChild);
+          }
+          toggleFav(product.id);
+        }}
         aria-label={fav ? t('რჩეულებიდან ამოღება') : t('რჩეულებში დამატება')}
         aria-pressed={fav}
       >

@@ -1581,6 +1581,45 @@ function PrintAreaOutline({ mesh, lift, smooth }) {
 }
 
 /* =========================================================
+   SNAPSHOTS
+   snapshotRef.current(side, read): draws the whole model from the front or
+   the back with a second camera, hands the canvas to read() (which copies
+   it), then draws the customer's view again. All in one go, before the
+   screen updates, so the customer sees nothing move (cart, order and
+   favourites pictures). Print area frames are left out.
+========================================================= */
+
+function SnapshotBridge({ snapshotRef }) {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls);
+  useEffect(() => {
+    if (!snapshotRef) return undefined;
+    snapshotRef.current = (side, read) => {
+      const target = controls?.target ?? new THREE.Vector3();
+      const cam = camera.clone();
+      cam.position.copy(target).add(
+        new THREE.Vector3().setFromSpherical(new THREE.Spherical(MAX_DISTANCE, Math.PI / 2, side === 'back' ? Math.PI : 0))
+      );
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
+      const hidden = [];
+      scene.traverse((o) => { if (o.userData?.printOutline && o.visible) { o.visible = false; hidden.push(o); } });
+      try {
+        gl.render(scene, cam);
+        return read(gl.domElement);
+      } finally {
+        hidden.forEach((o) => { o.visible = true; });
+        gl.render(scene, camera);
+      }
+    };
+    return () => { snapshotRef.current = null; };
+  }, [gl, scene, camera, controls, snapshotRef]);
+  return null;
+}
+
+/* =========================================================
    CAMERA / FRONT-BACK CONTROLS
 ========================================================= */
 
@@ -1674,9 +1713,12 @@ function SmoothViewControls({
 
     // A timed ease from where the camera is now; the clock starts on the
     // next frame.
+    // Zoomed in: the turn also backs out to the whole model (Front / Back,
+    // and the pictures taken for the cart and the favourites).
     turnFrom.current = {
       theta: currentTheta,
       phi: spherical.phi,
+      radius: spherical.radius,
       start: null,
     };
 
@@ -1840,6 +1882,9 @@ function SmoothViewControls({
     spherical.phi =
       from.phi + (targetPhi.current - from.phi) * e;
 
+    spherical.radius =
+      from.radius + (MAX_DISTANCE - from.radius) * e;
+
     offset.setFromSpherical(
       spherical
     );
@@ -1863,10 +1908,17 @@ function SmoothViewControls({
           spherical.phi
       ) < 0.001;
 
+    const radiusDone =
+      Math.abs(
+        MAX_DISTANCE -
+          spherical.radius
+      ) < 0.001;
+
     if (
       p >= 1 ||
       (thetaDone &&
-      phiDone)
+      phiDone &&
+      radiusDone)
     ) {
       if (turningRef) turningRef.current = false;
       targetTheta.current =
@@ -2400,6 +2452,8 @@ export default function ShirtViewer3D({
   onDesignTap,
   // Dashed outline of the print surfaces ("print area" button).
   showPrintArea = false,
+  // Filled with snapshot(side, read): see SnapshotBridge.
+  snapshotRef = null,
 }) {
   const { t } = useI18n();
   const printMeshRef =
@@ -2548,6 +2602,8 @@ export default function ShirtViewer3D({
             turningRef={turningRef}
           />
         )}
+
+        <SnapshotBridge snapshotRef={snapshotRef} />
 
         <SmoothViewControls
           view={view}
