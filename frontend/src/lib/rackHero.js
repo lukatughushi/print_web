@@ -20,7 +20,6 @@ const MODEL_URL = {
   polo: '/models-lite/polo.glb',
   longsleeve: '/models-lite/longsleeve.glb',
   'polo-ls': '/models-lite/polo-ls.glb',
-  'hoodie-zip': '/models-lite/hoodie-zip.glb',
   bomber: '/models-lite/bomber.glb',
 };
 

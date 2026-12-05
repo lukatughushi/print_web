@@ -175,7 +175,8 @@ describe('editor helpers', () => {
 
   test('rack garment → constructor link: tab, colour, junk input', () => {
     const link = heroRack.constructorLink;
-    assert.equal(link({ model: 'hoodie-zip', hex: '#C8323C' }), '/design/start?tab=zip_hoodie&hex=%23c8323c');
+    assert.equal(link({ model: 'hoodie', hex: '#C8323C' }), '/design/start?tab=hoodie&hex=%23c8323c');
+    assert.equal(link({ model: 'hoodie-zip' }), '/design/start', 'the zip hoodie is off the rack');
     assert.equal(link({ model: 'polo-ls' }), '/design/start?tab=polo&model=polo_long');
     assert.equal(link({ model: 'bomber' }), '/design/start?tab=bomber');
     assert.equal(link({ model: 'tshirt', hex: 'red' }), '/design/start?tab=tshirt', 'a bad colour is left out');

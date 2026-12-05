@@ -8,7 +8,6 @@ const ZONE = {
   hoodie: { zone: 0.909, x: 0.28, y: 0.229, w: 0.439, h: 0.388 },
   polo: { zone: 0.563, x: 0.265, y: 0.181, w: 0.471, h: 0.667 },
   longsleeve: { zone: 0.5, x: 0.277, y: 0.097, w: 0.448, h: 0.75 },
-  'hoodie-zip': { zone: 1.151, x: 0.288, y: 0.404, w: 0.424, h: 0.266 },
   'polo-ls': { zone: 0.563, x: 0.261, y: 0.194, w: 0.478, h: 0.667 },
   bomber: { zone: 0.652, x: 0.292, y: 0.179, w: 0.417, h: 0.674 },
 };
@@ -18,14 +17,13 @@ const NAMES = {
   hoodie: 'ჰუდი ჯიბით',
   polo: 'პოლო',
   longsleeve: 'გრძელმკლავიანი მაისური',
-  'hoodie-zip': 'ჰუდი ელვაშესაკრავით',
   'polo-ls': 'პოლო გრძელი მკლავით',
   bomber: 'ბომბერი',
 };
 
 // Garments on the rack, left to right: the constructor's own models
 // (public/models-lite are light copies of public/models).
-export const RACK = ['tshirt', 'hoodie', 'polo', 'longsleeve', 'hoodie-zip', 'tshirt', 'polo-ls', 'bomber', 'longsleeve', 'polo']
+export const RACK = ['tshirt', 'hoodie', 'polo', 'longsleeve', 'hoodie', 'tshirt', 'polo-ls', 'bomber', 'longsleeve', 'polo']
   .map((model) => ({ model, name: NAMES[model], zone: ZONE[model] }));
 
 // The 12 best-known garment colours; every visit deals a different set.
@@ -75,7 +73,6 @@ const TAB = {
   hoodie: 'hoodie',
   polo: 'polo',
   longsleeve: 'longsleeve',
-  'hoodie-zip': 'zip_hoodie',
   'polo-ls': 'polo',
   bomber: 'bomber',
 };
