@@ -115,11 +115,12 @@ const MODEL_OPTIONS = {
   gildan_hummer: { rotationY: 0, printFit: 'fit', fullPrint: true },
   // gildan_hoodie.glb (hoodie sub-model): FRONT_PRINT 30x28 cm above the
   // pocket, BACK_PRINT 33x44 cm, both wider than the editor. Standard UVs.
-  gildan_hoodie: { rotationY: 0, printFit: 'band', fullPrint: true },
+  gildan_hoodie: { rotationY: 0, printFit: 'band', fullPrint: true, outlineLift: 0.02 },
   // hoodie_version.glb (85 cm long, units = garment length): FRONT_PRINT
   // 30x33 cm, BACK_PRINT 33x50.5 cm, clean rectangles on the fabric with
   // planar UVs, so the artwork fills them to the edge.
-  hoodie: { rotationY: 0, printFit: 'fit', fullPrint: true },
+  // outlineLift: the pocket's top edge stands over the zone's lower edge.
+  hoodie: { rotationY: 0, printFit: 'fit', fullPrint: true, outlineLift: 0.02 },
   // sabey-agili.glb: one FABRIC body; FRONT_PRINT_LEFT / _RIGHT either side of
   // the zipper (merged on load, see mergeSplitPrintPanels) and BACK_PRINT,
   // cut from the body along the print frames drawn in its original texture
@@ -970,6 +971,7 @@ function GarmentMesh({
   productType,
   onDesignTap,
   showPrintArea = false,
+  outlineSide = null,
 }) {
   const { scene } = useGLTF(modelUrl);
 
@@ -1281,8 +1283,9 @@ function GarmentMesh({
       >
         <primitive object={model} />
       </group>
-      {showPrintArea && placed === model && printMesh && <PrintAreaOutline mesh={printMesh} lift={outlineLift} smooth={outlineSmooth} />}
-      {showPrintArea && placed === model && backPrintMesh && <PrintAreaOutline mesh={backPrintMesh} lift={outlineLift} smooth={outlineSmooth} />}
+      {/* Facing one side: only that side's frame (the other one peeks round thin edges, as on the pillow). */}
+      {showPrintArea && placed === model && printMesh && outlineSide !== 'back' && <PrintAreaOutline mesh={printMesh} lift={outlineLift} smooth={outlineSmooth} />}
+      {showPrintArea && placed === model && backPrintMesh && outlineSide !== 'front' && <PrintAreaOutline mesh={backPrintMesh} lift={outlineLift} smooth={outlineSmooth} />}
     </group>
   );
 }
@@ -1431,6 +1434,122 @@ function smoothLoop(loop, normals, radius) {
   });
 }
 
+/**
+ * The print zone's outline traced in UV space: every print mesh covers its
+ * whole UV square, so the square's border, found on the surface triangle by
+ * triangle, is the zone's true edge. Unlike the mesh's own boundary edges it
+ * has no steps, notches or breaks where the cut mesh is ragged. Points with
+ * no triangle under them (a notch) are skipped, so the line runs straight
+ * over the gap. Where layers overlap (folds), the outermost one wins.
+ */
+function uvOutline(geometry, center, liftShare = 0.008, smoothShare = 0) {
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  const nrm = geometry.attributes.normal;
+  if (!pos || !uv) return null;
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox.getSize(new THREE.Vector3()).length() || 1;
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    if (u < u0) u0 = u; if (u > u1) u1 = u;
+    if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  if (!(u1 > u0 && v1 > v0)) return null;
+  // Triangles binned on a grid over the UV square.
+  const G = 64;
+  const cell = (x, lo, hi) => Math.min(G - 1, Math.max(0, Math.floor(((x - lo) / (hi - lo)) * G)));
+  const bins = Array.from({ length: G * G }, () => []);
+  const index = geometry.index;
+  const count = index ? index.count : pos.count;
+  const vi = (k) => (index ? index.getX(k) : k);
+  for (let k = 0; k + 2 < count; k += 3) {
+    const a = vi(k), b = vi(k + 1), c = vi(k + 2);
+    const ua = [uv.getX(a), uv.getX(b), uv.getX(c)], va = [uv.getY(a), uv.getY(b), uv.getY(c)];
+    const cu0 = cell(Math.min(...ua), u0, u1), cu1 = cell(Math.max(...ua), u0, u1);
+    const cv0 = cell(Math.min(...va), v0, v1), cv1 = cell(Math.max(...va), v0, v1);
+    for (let x = cu0; x <= cu1; x++) for (let y = cv0; y <= cv1; y++) bins[y * G + x].push(k);
+  }
+  const lift = size * liftShare;
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), tmp = new THREE.Vector3();
+  // Which way is "out": a mostly flat zone (a chest, a bag side) takes its
+  // area-weighted normal, pointed away from the model's centre; below the
+  // zone the centre test alone flips (the centre sits higher up). A zone
+  // wrapped round (the mug) has no such direction and uses the centre.
+  const facing = new THREE.Vector3();
+  let area = 0;
+  {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3();
+    const sum = new THREE.Vector3();
+    for (let k = 0; k + 2 < count; k += 3) {
+      a.fromBufferAttribute(pos, vi(k));
+      b.fromBufferAttribute(pos, vi(k + 1)).sub(a);
+      c.fromBufferAttribute(pos, vi(k + 2)).sub(a);
+      const cross = b.clone().cross(c);
+      area += cross.length() / 2;
+      facing.addScaledVector(cross, 0.5);
+      mid.copy(a).addScaledVector(b, 1 / 3).addScaledVector(c, 1 / 3);
+      sum.addScaledVector(mid, cross.length() / 2);
+    }
+    // Triangle winding may be either way: orient by the zone's centre.
+    if (area > 0 && facing.dot(sum.divideScalar(area).sub(center)) < 0) facing.negate();
+  }
+  const flat = area > 0 && facing.length() > area * 0.5;
+  facing.normalize();
+  // The surface point and normal at (u, v), or null where no triangle is.
+  const at = (u, v) => {
+    let best = null, bestD = -Infinity;
+    for (const k of bins[cell(v, v0, v1) * G + cell(u, u0, u1)]) {
+      const a = vi(k), b = vi(k + 1), c = vi(k + 2);
+      const ax = uv.getX(a), ay = uv.getY(a);
+      const bx = uv.getX(b) - ax, by = uv.getY(b) - ay, cx = uv.getX(c) - ax, cy = uv.getY(c) - ay;
+      const det = bx * cy - by * cx;
+      if (Math.abs(det) < 1e-14) continue;
+      const px = u - ax, py = v - ay;
+      const wb = (px * cy - py * cx) / det, wc = (bx * py - by * px) / det, wa = 1 - wb - wc;
+      const eps = -1e-4;
+      if (wa < eps || wb < eps || wc < eps) continue;
+      p.set(0, 0, 0)
+        .addScaledVector(tmp.fromBufferAttribute(pos, a), wa)
+        .addScaledVector(tmp.fromBufferAttribute(pos, b), wb)
+        .addScaledVector(tmp.fromBufferAttribute(pos, c), wc);
+      const d = p.distanceToSquared(center);
+      if (d <= bestD) continue;
+      bestD = d;
+      if (nrm) {
+        n.set(0, 0, 0)
+          .addScaledVector(tmp.fromBufferAttribute(nrm, a), wa)
+          .addScaledVector(tmp.fromBufferAttribute(nrm, b), wb)
+          .addScaledVector(tmp.fromBufferAttribute(nrm, c), wc);
+      } else n.set(0, 0, 0);
+      best = { p: p.clone(), n: n.clone() };
+    }
+    return best;
+  };
+  // Just inside the border, so every sample lands on a triangle.
+  const iu = (u1 - u0) * 0.002, iv = (v1 - v0) * 0.002;
+  const corners = [[u0 + iu, v0 + iv], [u1 - iu, v0 + iv], [u1 - iu, v1 - iv], [u0 + iu, v1 - iv]];
+  const STEPS = 160;
+  const loop = [], normals = [];
+  for (let e = 0; e < 4; e++) {
+    const [au, av] = corners[e], [bu, bv] = corners[(e + 1) % 4];
+    for (let i = 0; i < STEPS; i++) {
+      const t = i / STEPS;
+      const hit = at(au + (bu - au) * t, av + (bv - av) * t);
+      if (!hit) continue;
+      tmp.subVectors(hit.p, center);
+      const outward = flat ? facing : tmp;
+      if (hit.n.lengthSq() > 0) { hit.n.normalize(); if (hit.n.dot(outward) < 0) hit.n.negate(); } else hit.n.copy(outward).normalize();
+      loop.push(hit.p.addScaledVector(hit.n, lift));
+      normals.push(hit.n);
+    }
+  }
+  if (loop.length < 8) return null;
+  const line = smoothShare > 0 ? smoothLoop(loop, normals, size * smoothShare) : loop;
+  line.push(line[0].clone());
+  return { loops: [line], size };
+}
+
 function PrintAreaOutline({ mesh, lift, smooth }) {
   const { loops, size } = useMemo(() => {
     // The whole model's centre, in this mesh's space.
@@ -1439,7 +1558,7 @@ function PrintAreaOutline({ mesh, lift, smooth }) {
     top.updateWorldMatrix(true, true);
     const center = new THREE.Box3().setFromObject(top).getCenter(new THREE.Vector3());
     mesh.worldToLocal(center);
-    return outlineLoops(mesh.geometry, center, lift, smooth);
+    return uvOutline(mesh.geometry, center, lift, smooth) ?? outlineLoops(mesh.geometry, center, lift, smooth);
   }, [mesh, lift, smooth]);
   return createPortal(
     <>
@@ -2407,6 +2526,7 @@ export default function ShirtViewer3D({
             }
             onDesignTap={interactive ? onDesignTap : undefined}
             showPrintArea={showPrintArea}
+            outlineSide={interactive ? null : view === 'back' ? 'back' : 'front'}
           />
           <ModelReady url={resolvedModelUrl} onReady={setReadyUrl} />
         </Suspense>
