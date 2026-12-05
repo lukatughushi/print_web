@@ -9,6 +9,7 @@ import ScrollToTop from './components/ScrollToTop';
 import Toast from './components/Toast';
 import ChatButton from './components/ChatButton';
 import Snowfall from './components/Snowfall';
+import { startSnowCaps } from './lib/snowCaps';
 import ProtectedRoute from './components/ProtectedRoute';
 import HomePage from './pages/HomePage';
 import ShopPage from './pages/ShopPage';
@@ -90,6 +91,9 @@ function AppContent() {
   const isAdmin = pathname.startsWith('/admin') && user?.role === 'admin';
   usePrefetchDesignPage();
   const season = useCustomColors();
+  // New Year mode: snow on every button (not in the admin panel).
+  const capButtons = season === 'newyear' && !pathname.startsWith('/admin');
+  useEffect(() => (capButtons ? startSnowCaps() : undefined), [capButtons]);
 
   return (
     <>

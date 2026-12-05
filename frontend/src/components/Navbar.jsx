@@ -103,7 +103,7 @@ export default function Navbar() {
             <Icon name="heart" size={18} />
             {favCount > 0 && <span className={s.favBadge}>{favCount}</span>}
           </Link>
-          <Link to="/cart" className={`snowcap ${s.cart}`} aria-label={t('კალათა')}>
+          <Link to="/cart" className={s.cart} aria-label={t('კალათა')}>
             <Icon name="shopping-bag" size={18} />
             <span className={s.cartLabel}>{t('კალათა')}</span>
             <span className={s.badge}>{cartCount}</span>

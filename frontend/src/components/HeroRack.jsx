@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/i18n-context';
 import api from '../lib/api';
 import { assetUrl } from '../lib/catalog';
 import { constructorLink, rackItems } from '../lib/heroRack';
+import { createRackSounds } from '../lib/rackSounds';
 import s from './HeroRack.module.css';
 
 // The rack always shows the server's current designs: the loader stays up until
@@ -42,19 +43,31 @@ export default function HeroRack({ className, label }) {
     if (!el) return undefined;
     let cleanup = null;
     let dead = false;
-    let fadeTimer = 0, goTimer = 0;
+    let fadeTimer = 0, goTimer = 0, sounds = null;
     const start = () => {
       Promise.all([
         import('../lib/rackHero'),
         currentDesigns(),
       ]).then(([{ mountRack }, { designs, festive }]) => {
         if (dead) return;
+        const items = rackItems(designs.map((d) => ({ ...d, url: assetUrl(`/api/files/${d.image}`) })));
+        // New Year mode: sleigh bells while the garments are on their way.
+        if (festive) {
+          sounds = createRackSounds();
+          sounds?.bellsStart();
+        }
         cleanup = mountRack(el, {
-          items: rackItems(designs.map((d) => ({ ...d, url: assetUrl(`/api/files/${d.image}`) }))),
+          items,
           minWait: 1,
           festive,
           onReady: (done, total) => setProgress(done / total),
           onEnter: () => {
+            // Bells fade; each garment whooshes in as it slides (rackHero:
+            // the first starts 0.5 s after this, then one every 0.2 s).
+            if (sounds) {
+              sounds.bellsStop();
+              items.forEach((_, i) => sounds.whoosh(0.45 + i * 0.2, 0.55));
+            }
             setEntering(true);
             fadeTimer = window.setTimeout(() => setLoaded(true), 700);
           },
@@ -75,6 +88,7 @@ export default function HeroRack({ className, label }) {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(goTimer);
       cleanup?.();
+      sounds?.close();
     };
   }, []);
 

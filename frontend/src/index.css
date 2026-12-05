@@ -289,8 +289,8 @@ button { font-family: var(--sans); }
 :root[data-theme='dark'] .hover\:bg-navy:hover { background-color: #2B4A70; }
 
 /* New Year mode (admin Settings → საიტის რეჟიმი): a little snow lying on
-   the main buttons. App sets <html data-season>; buttons opt in with
-   .snowcap. */
+   every button. App sets <html data-season>; lib/snowCaps marks the
+   buttons with .snowcap. */
 :root[data-season='newyear'] .snowcap { position: relative; overflow: visible; }
 :root[data-season='newyear'] .snowcap::before {
   content: '';
