@@ -73,7 +73,7 @@ const TAB = {
   polo: 'polo',
   longsleeve: 'longsleeve',
   'hoodie-zip': 'zip_hoodie',
-  'polo-ls': 'polo_ls',
+  'polo-ls': 'polo',
 };
 
 /** Constructor link for a rack garment: its product tab, in its colour. */

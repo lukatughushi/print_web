@@ -6,6 +6,11 @@ export const SUB_MODELS = {
     { id: 'male', label: 'კლასიკური' },
     { id: 'gildan', label: 'GILDAN' },
     { id: 'gildan2', label: 'GILDAN_2' },
+    { id: 'gildan_hummer', label: 'GILDAN HUMMER' },
+  ],
+  polo: [
+    { id: 'polo', label: 'კლასიკური' },
+    { id: 'polo_long', label: 'გრძელი პოლო' },
   ],
   hoodie: [
     { id: 'hoodie', label: 'კლასიკური' },
@@ -16,6 +21,7 @@ export const SUB_MODELS = {
 // Constructor tab id → its name in admin.
 export const SUB_MODEL_TABS = [
   ['tshirt', 'მაისური'],
+  ['polo', 'პოლო'],
   ['hoodie', 'ჰუდი ჯიბით'],
 ];
 

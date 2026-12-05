@@ -17,6 +17,9 @@ export async function load(path) {
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: 'custom',
     optimizeDeps: { noDiscovery: true, include: [] },
+    // Own cache: the dev server may be running and owns node_modules/.vite
+    // (on Windows both renaming the same folder fails with EPERM).
+    cacheDir: join(root, 'node_modules/.vite-test'),
   });
   return server.ssrLoadModule(`/src/${path}`);
 }

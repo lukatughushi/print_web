@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Stage, Layer, Image as KonvaImage, Text, Rect, Transformer } from 'react-konva';
+import { Stage, Layer, Image as KonvaImage, Text, Rect, Transformer, Group, Circle, Line } from 'react-konva';
 import useImage from 'use-image';
 import useCartStore from '../store/cartStore';
 import useFavStore from '../store/favStore';
@@ -97,19 +97,12 @@ const CATEGORIES = [
     front: tshirtFront,
     back: tshirtBack,
     hasBack: true,
+    models: SUB_MODELS.polo,
   },
   {
     id: 'longsleeve',
     label: 'გრძელმკლავიანი მაისური',
     category: 'LONGSLEEVE',
-    front: longSleeveFront,
-    back: longSleeveBack,
-    hasBack: true,
-  },
-  {
-    id: 'polo_ls',
-    label: 'გრძელმკლავიანი პოლო',
-    category: 'POLO_LONGSLEEVE',
     front: longSleeveFront,
     back: longSleeveBack,
     hasBack: true,
@@ -129,6 +122,14 @@ const CATEGORIES = [
     category: 'ZIP_HOODIE',
     front: hoodieFront,
     back: hoodieBack,
+    hasBack: true,
+  },
+  {
+    id: 'bomber',
+    label: 'ბომბერი',
+    category: 'BOMBER',
+    front: longSleeveFront,
+    back: longSleeveBack,
     hasBack: true,
   },
   {
@@ -171,11 +172,11 @@ const CATEGORIES = [
 const MODEL_TYPE_BY_TAB = {
   tshirt: 'male',
   polo: 'polo',
-  polo_ls: 'polo_ls',
   longsleeve: 'longsleeve',
   mug: 'mug',
   hoodie: 'hoodie',
   zip_hoodie: 'hoodie_zip',
+  bomber: 'bomber',
   hat: 'cap',
   bag: 'tote',
   pillow: 'pillow',
@@ -183,7 +184,7 @@ const MODEL_TYPE_BY_TAB = {
 
 // 3D models with a BACK_PRINT surface. On these the Front/Back buttons also
 // switch which side's design is being edited.
-const BACK_PRINT_MODELS = new Set(['male', 'gildan', 'gildan2', 'gildan_hoodie', 'cap', 'hoodie', 'hoodie_zip', 'tote', 'polo', 'polo_ls', 'longsleeve', 'pillow']);
+const BACK_PRINT_MODELS = new Set(['male', 'gildan', 'gildan2', 'gildan_hummer', 'gildan_hoodie', 'cap', 'hoodie', 'hoodie_zip', 'bomber', 'tote', 'polo', 'polo_long', 'longsleeve', 'pillow']);
 
 const EMPTY_SIDE = { images: [], textObjects: [] };
 const EMPTY_DESIGN = { front: EMPTY_SIDE, back: EMPTY_SIDE };
@@ -401,7 +402,59 @@ const nudgeAmount = (e) =>
 
 /* ── Transformer helper ──────────────────────────────────── */
 
-function SelectionTransformer({ nodeRef, isSelected, is3DMode }) {
+// The red × on the selection frame's top-right corner (in place of that
+// resize handle): deletes the selected text / image. It follows the node's
+// corner while it is dragged, resized or turned, and keeps one on-screen
+// size whatever the editor's zoom.
+function DeleteHandle({ nodeRef, onDelete }) {
+  const [at, setAt] = useState(null);
+
+  useEffect(() => {
+    const node = nodeRef.current;
+    if (!node) return undefined;
+    const place = () => {
+      const layer = node.getLayer();
+      if (!layer) return;
+      const corner = node.getAbsoluteTransform().point({ x: node.width(), y: 0 });
+      const p = layer.getAbsoluteTransform().copy().invert().point(corner);
+      const scale = layer.getAbsoluteScale().x || 1;
+      setAt((old) => (old && Math.abs(old.x - p.x) < 0.01 && Math.abs(old.y - p.y) < 0.01 && old.scale === scale ? old : { x: p.x, y: p.y, scale }));
+    };
+    place();
+    node.on('dragmove.delete transform.delete xChange.delete yChange.delete widthChange.delete rotationChange.delete scaleXChange.delete', place);
+    return () => node.off('.delete');
+  });
+
+  if (!at) return null;
+  const r = 11 / at.scale;
+  const arm = 4 / at.scale;
+  const remove = (e) => {
+    e.cancelBubble = true;
+    onDelete?.();
+  };
+  const cursor = (value) => (e) => {
+    const container = e.target.getStage()?.container();
+    if (container) container.style.cursor = value;
+  };
+  return (
+    <Group
+      x={at.x}
+      y={at.y}
+      onMouseDown={(e) => { e.cancelBubble = true; }}
+      onTouchStart={(e) => { e.cancelBubble = true; }}
+      onClick={remove}
+      onTap={remove}
+      onMouseEnter={cursor('pointer')}
+      onMouseLeave={cursor('')}
+    >
+      <Circle radius={r} fill="#EF5F79" stroke="#ffffff" strokeWidth={1.5 / at.scale} shadowColor="#000" shadowOpacity={0.25} shadowBlur={4 / at.scale} />
+      <Line points={[-arm, -arm, arm, arm]} stroke="#ffffff" strokeWidth={2 / at.scale} lineCap="round" listening={false} />
+      <Line points={[-arm, arm, arm, -arm]} stroke="#ffffff" strokeWidth={2 / at.scale} lineCap="round" listening={false} />
+    </Group>
+  );
+}
+
+function SelectionTransformer({ nodeRef, isSelected, is3DMode, onDelete }) {
   const transformerRef = useRef(null);
 
   useEffect(() => {
@@ -422,6 +475,7 @@ function SelectionTransformer({ nodeRef, isSelected, is3DMode }) {
   if (!isSelected || is3DMode) return null;
 
   return (
+    <>
     <Transformer
       ref={transformerRef}
       rotateEnabled
@@ -429,7 +483,6 @@ function SelectionTransformer({ nodeRef, isSelected, is3DMode }) {
       flipEnabled={false}
       enabledAnchors={[
         'top-left',
-        'top-right',
         'bottom-left',
         'bottom-right',
       ]}
@@ -448,6 +501,8 @@ function SelectionTransformer({ nodeRef, isSelected, is3DMode }) {
         return newBox;
       }}
     />
+    {onDelete && <DeleteHandle nodeRef={nodeRef} onDelete={onDelete} />}
+    </>
   );
 }
 
@@ -495,6 +550,7 @@ const DesignImage = ({
   isSelected,
   onSelect,
   onChange,
+  onDelete,
   is3DMode = false,
   is3DProduct = false,
 }) => {
@@ -575,6 +631,7 @@ const DesignImage = ({
           nodeRef={nodeRef}
           isSelected={isSelected}
           is3DMode={is3DMode}
+          onDelete={onDelete}
         />
       </>
     );
@@ -609,6 +666,7 @@ const DesignImage = ({
         nodeRef={nodeRef}
         isSelected={isSelected}
         is3DMode={is3DMode}
+        onDelete={onDelete}
       />
     </>
   );
@@ -637,6 +695,7 @@ function TextItem({
   isSelected,
   onSelect,
   onChange,
+  onDelete,
   is3DMode = false,
   is3DProduct = false,
 }) {
@@ -764,6 +823,7 @@ function TextItem({
               nodeRef={nodeRef}
               isSelected={isSelected}
               is3DMode={is3DMode}
+              onDelete={onDelete}
             />
           </>
         )}
@@ -807,6 +867,7 @@ function TextItem({
         nodeRef={nodeRef}
         isSelected={isSelected}
         is3DMode={is3DMode}
+        onDelete={onDelete}
       />
     </>
   );
@@ -3646,6 +3707,7 @@ export default function DesignPage() {
                           is3DProduct={is3D}
                           is3DMode={is3DMode}
                           onSelect={() => selectObject(node.id, 'image')}
+                          onDelete={deleteSelectedObject}
                           onChange={(newProps, opts) => {
                             setImages((prev) => {
                               const next = prev.map((i) => (i.id === node.id ? { ...i, ...newProps } : i));
@@ -3662,6 +3724,7 @@ export default function DesignPage() {
                           is3DProduct={is3D}
                           is3DMode={is3DMode}
                           onSelect={() => selectObject(node.id, 'text')}
+                          onDelete={deleteSelectedObject}
                           onChange={(newProps, opts) => {
                             setTextObjects((prev) => {
                               const next = prev.map((item) => (item.id === node.id ? { ...item, ...newProps } : item));

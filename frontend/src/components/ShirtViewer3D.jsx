@@ -45,17 +45,20 @@ function ModelReady({ url, onReady }) {
 ========================================================= */
 
 const MODEL_URLS = {
-  male: '/models/tshirt-male.glb',
+  male: '/models/t-shirt_t.glb',
   gildan: '/models/GILDAN_T-SHIRT.glb',
   gildan2: '/models/GILDAN_T_SHIRT.glb',
-  hoodie: '/models/hoodie.glb',
+  // Same model as gildan2, sold as its own sub-model.
+  gildan_hummer: '/models/GILDAN_T_SHIRT.glb',
+  hoodie: '/models/hoodie_version.glb',
   gildan_hoodie: '/models/gildan_hoodie.glb',
-  hoodie_zip: '/models/hoodie_zip.glb',
-  cap: '/models/cap_main.glb',
+  hoodie_zip: '/models/sabey-agili.glb',
+  bomber: '/models/bomber.glb',
+  polo_long: '/models/polo_long.glb',
+  cap: '/models/cap-print-areas.glb',
   tote: '/models/tote_main.glb',
   polo: '/models/polo-print.glb',
-  polo_ls: '/models/long-sleeve-polo-print.glb',
-  longsleeve: '/models/long-sleeve-tshirt-print.glb',
+  longsleeve: '/models/long-sleeve_t.glb',
   mug: '/models/mug-print-zones.glb',
   pillow: '/models/pillow-print.glb',
 };
@@ -99,31 +102,42 @@ const MODEL_URLS = {
 //               every other non-print part (e.g. a zipper) is hardware: it
 //               keeps HARDWARE_COLOR instead of taking the garment colour.
 const MODEL_OPTIONS = {
-  // tshirt-male.glb: FRONT_PRINT has standard UVs, print_back flipped ones.
-  // front_print has holes; front_print_fabric is the same zone, complete.
-  male: { rotationY: 0, printFit: 'stretch', flipV: ['back'], printZone: { front: 'front_print_fabric' } },
+  // t-shirt_t.glb (classic t-shirt, 72 cm long, units = garment length):
+  // FRONT_PRINT 27x50 cm, BACK_PRINT 30.5x51 cm, clean rectangles with
+  // planar UVs.
+  male: { rotationY: 0, printFit: 'fit', fullPrint: true },
   // GILDAN_T-SHIRT.glb (t-shirt sub-model): FRONT_PRINT 27x54 cm,
   // BACK_PRINT 30.5x51 cm, both narrower than the editor. Standard UVs.
   gildan: { rotationY: 0, printFit: 'column', fullPrint: true },
   // GILDAN_T_SHIRT.glb (t-shirt sub-model GILDAN_2): FRONT_PRINT 35x52 cm
   // (wider than the editor), BACK_PRINT 30.5x51 cm (narrower). Standard UVs.
   gildan2: { rotationY: 0, printFit: 'fit', fullPrint: true },
+  gildan_hummer: { rotationY: 0, printFit: 'fit', fullPrint: true },
   // gildan_hoodie.glb (hoodie sub-model): FRONT_PRINT 30x28 cm above the
   // pocket, BACK_PRINT 33x44 cm, both wider than the editor. Standard UVs.
   gildan_hoodie: { rotationY: 0, printFit: 'band', fullPrint: true },
-  // hoodie.glb: FRONT_PRINT 25x29 cm, BACK_PRINT 25x31 cm, both cut from the
-  // fabric as exact rectangles with planar UVs, so the artwork fills them
-  // to the edge (where the print-area outline is drawn).
+  // hoodie_version.glb (85 cm long, units = garment length): FRONT_PRINT
+  // 30x33 cm, BACK_PRINT 33x50.5 cm, clean rectangles on the fabric with
+  // planar UVs, so the artwork fills them to the edge.
   hoodie: { rotationY: 0, printFit: 'fit', fullPrint: true },
-  // Front print is split around the zipper (merged on load, see
-  // mergeSplitPrintPanels) into a wide ~34x27 cm area; back is ~22x31 cm.
-  // The zipper meshes (Material429…) stay black whatever the fabric colour.
-  hoodie_zip: { rotationY: 0, printFit: 'band', fabricMaterial: 'FABRIC' },
-  // cap_main.glb (Claude Design export, processed like GILDAN): brim faces +Z;
-  // FRONT_PRINT 12x5.4 cm on the crown, BACK_PRINT 9x4.2 cm above the strap.
-  // printLift: the crown's centre seam is narrower than the print mesh, so the
-  // print is drawn a little nearer the camera to cover it.
-  cap: { rotationY: 0, printFit: 'band', fullPrint: true, printLift: 0.004 },
+  // sabey-agili.glb: one FABRIC body; FRONT_PRINT_LEFT / _RIGHT either side of
+  // the zipper (merged on load, see mergeSplitPrintPanels) and BACK_PRINT,
+  // cut from the body along the print frames drawn in its original texture
+  // (outermost layer only: the shell's lining shares those UVs). Planar UVs.
+  hoodie_zip: { rotationY: 0, printFit: 'fit', fullPrint: true },
+  // bomber.glb (72 cm long, units = garment length): FRONT_PRINT 30x46 cm,
+  // BACK_PRINT 30x51 cm, clean rectangles with planar UVs.
+  bomber: { rotationY: 0, printFit: 'fit', fullPrint: true },
+  // polo_long.glb (polo sub-model, 72 cm long): FRONT_PRINT 27x48 cm with a
+  // 5x10.5 cm notch for the placket, BACK_PRINT 30.5x51 cm. Planar UVs.
+  polo_long: { rotationY: 0, printFit: 'fit', fullPrint: true },
+  // cap-print-areas.glb: brim faces +Z; print_front on the crown, print_back
+  // above the strap, both with curved (unwrapped) UVs; V flipped to the
+  // site convention when the file was packed. printLift keeps the print
+  // above the crown seams.
+  // outlineSmooth: the zone edges follow the crown's wrinkles, so the dashed
+  // line is evened out (share of the print mesh size) and lifted higher.
+  cap: { rotationY: 0, printFit: 'band', fullPrint: true, printLift: 0.004, outlineLift: 0.02, outlineSmooth: 0.03 },
   // tote_main.glb: square-ish front/back print panels, front faces +Z.
   // outlineLift: the "print area" line sits higher off the print (share of
   // the print mesh's size, default 0.008), as the bag's fabric bulges over it.
@@ -132,11 +146,9 @@ const MODEL_OPTIONS = {
   // FRONT_PRINT 27x48 cm with a notch around the button placket, printable on
   // both sides of it; BACK_PRINT 30.5x47.5 cm. Standard UVs.
   polo: { rotationY: 0, printFit: 'column', fullPrint: true },
-  // long-sleeve-polo-print.glb: same layout as the polo (flipped UVs);
-  // pique body/sleeves and rib collar/cuffs take the colour, buttons don't.
-  polo_ls: { rotationY: 0, printFit: 'stretch', flipV: true, fabricMaterial: ['pique', 'rib'], fullPrint: true },
-  // long-sleeve-tshirt-print.glb: same layout as polo_ls, without buttons.
-  longsleeve: { rotationY: 0, printFit: 'stretch', flipV: true },
+  // long-sleeve_t.glb (72 cm long): FRONT_PRINT 27x54 cm, BACK_PRINT
+  // 30.5x51 cm, clean rectangles with planar UVs.
+  longsleeve: { rotationY: 0, printFit: 'fit', fullPrint: true },
   // pillow-print.glb: ~33x49 cm front/back panels, flipped UVs.
   pillow: { rotationY: 0, printFit: 'stretch', flipV: true },
   // mug-print-zones.glb: one 360° print_wrap zone, UV seam at the handle
@@ -962,7 +974,7 @@ function GarmentMesh({
   const { scene } = useGLTF(modelUrl);
 
   const options = MODEL_OPTIONS[productType] ?? {};
-  const { rotationY = 0, fabricMaterial, flipV = false, scale = 1, wrapPrint, wrapCenterU, wrapGapU, printZone = NO_ZONES, fullPrint = false, printLift = 0, outlineLift } = options;
+  const { rotationY = 0, fabricMaterial, flipV = false, scale = 1, wrapPrint, wrapCenterU, wrapGapU, printZone = NO_ZONES, fullPrint = false, printLift = 0, outlineLift, outlineSmooth } = options;
 
   const {
     model,
@@ -1269,8 +1281,8 @@ function GarmentMesh({
       >
         <primitive object={model} />
       </group>
-      {showPrintArea && placed === model && printMesh && <PrintAreaOutline mesh={printMesh} lift={outlineLift} />}
-      {showPrintArea && placed === model && backPrintMesh && <PrintAreaOutline mesh={backPrintMesh} lift={outlineLift} />}
+      {showPrintArea && placed === model && printMesh && <PrintAreaOutline mesh={printMesh} lift={outlineLift} smooth={outlineSmooth} />}
+      {showPrintArea && placed === model && backPrintMesh && <PrintAreaOutline mesh={backPrintMesh} lift={outlineLift} smooth={outlineSmooth} />}
     </group>
   );
 }
@@ -1289,7 +1301,7 @@ function GarmentMesh({
  * model's centre (`center`, in the mesh's space): some models' normals
  * point inwards.
  */
-function outlineLoops(geometry, center, liftShare = 0.008) {
+function outlineLoops(geometry, center, liftShare = 0.008, smoothShare = 0) {
   const pos = geometry.attributes.position;
   if (!pos) return { loops: [], size: 1 };
   geometry.computeBoundingBox();
@@ -1352,18 +1364,31 @@ function outlineLoops(geometry, center, liftShare = 0.008) {
   for (const start of next.keys()) {
     if (used.has(start)) continue;
     const loop = [];
+    const loopNormals = [];
     let prev = -1, cur = start;
     while (cur !== undefined && !used.has(cur)) {
       used.add(cur);
       loop.push(lifted(cur));
-      const options = next.get(cur) ?? [];
-      const step = options.find((o) => o !== prev && !used.has(o));
+      loopNormals.push(normals[cur]);
+      // Where the edge touches itself (4 edges at a vertex) go on as
+      // straight as possible, so the line doesn't cut a corner.
+      const options = (next.get(cur) ?? []).filter((o) => o !== prev && !used.has(o));
+      let step = options[0];
+      if (options.length > 1 && prev >= 0) {
+        const dir = points[cur].clone().sub(points[prev]).normalize();
+        let best = -Infinity;
+        for (const o of options) {
+          const d = points[o].clone().sub(points[cur]).normalize().dot(dir);
+          if (d > best) { best = d; step = o; }
+        }
+      }
       prev = cur;
       cur = step;
     }
     if (loop.length > 2) {
-      loop.push(loop[0].clone());
-      loops.push(loop);
+      const smooth = smoothShare > 0 ? smoothLoop(loop, loopNormals, size * smoothShare) : loop;
+      smooth.push(smooth[0].clone());
+      loops.push(smooth);
     }
   }
   // Only the zone's outline: small loops are holes or specks inside the
@@ -1374,7 +1399,39 @@ function outlineLoops(geometry, center, liftShare = 0.008) {
   return { loops: loops.filter((_, i) => lengths[i] >= longest * 0.3), size };
 }
 
-function PrintAreaOutline({ mesh, lift }) {
+/**
+ * A closed loop averaged with its neighbours along the line (triangle
+ * weights, half-width `radius` in model units): a zone edge that follows
+ * the fabric's wrinkles (the cap) becomes an even line. Points move only
+ * along the surface (the shift along each normal is dropped), or the line
+ * would sink under a curved crown.
+ */
+function smoothLoop(loop, normals, radius) {
+  const n = loop.length;
+  const at = new Float64Array(n + 1);
+  for (let i = 1; i <= n; i++) at[i] = at[i - 1] + loop[i - 1].distanceTo(loop[i % n]);
+  const total = at[n];
+  if (!(total > radius * 4)) return loop;
+  return loop.map((p, i) => {
+    const sum = p.clone();
+    let weight = 1;
+    for (const dir of [1, -1]) {
+      for (let k = 1; k < n; k++) {
+        const j = (i + dir * k + n * k) % n;
+        let d = Math.abs(at[j] - at[i]);
+        d = Math.min(d, total - d);
+        if (d >= radius) break;
+        const w = 1 - d / radius;
+        sum.addScaledVector(loop[j], w);
+        weight += w;
+      }
+    }
+    sum.divideScalar(weight).sub(p);
+    return sum.addScaledVector(normals[i], -sum.dot(normals[i])).add(p);
+  });
+}
+
+function PrintAreaOutline({ mesh, lift, smooth }) {
   const { loops, size } = useMemo(() => {
     // The whole model's centre, in this mesh's space.
     let top = mesh;
@@ -1382,8 +1439,8 @@ function PrintAreaOutline({ mesh, lift }) {
     top.updateWorldMatrix(true, true);
     const center = new THREE.Box3().setFromObject(top).getCenter(new THREE.Vector3());
     mesh.worldToLocal(center);
-    return outlineLoops(mesh.geometry, center, lift);
-  }, [mesh, lift]);
+    return outlineLoops(mesh.geometry, center, lift, smooth);
+  }, [mesh, lift, smooth]);
   return createPortal(
     <>
       {loops.map((pts, i) => (

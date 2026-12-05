@@ -641,4 +641,5 @@ export default {
   "ღია რეჟიმი": "Light mode",
   "მენიუ": "Menu",
   'საბეჭდი არე': 'Print area',
+  'გრძელი პოლო': 'Long polo',
 };

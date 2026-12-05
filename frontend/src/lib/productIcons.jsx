@@ -6,9 +6,9 @@ const PRODUCT_ICON = {
   tshirt: 'shirt',
   polo: 'polo',
   longsleeve: 'longsleeve',
-  polo_ls: 'polo_ls',
   hoodie: 'hoodie',
   zip_hoodie: 'zip_hoodie',
+  bomber: 'bomber',
   bag: 'bag',
   hat: 'hat',
   // The cap from behind: no brim, the strap opening in the band.

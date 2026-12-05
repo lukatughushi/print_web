@@ -11,7 +11,7 @@ import { useI18n } from '../i18n/i18n-context';
 import { productName, productText } from '../i18n/products';
 
 // Categories the design constructor has a tab for (see DesignPage CATEGORIES).
-const DESIGNABLE = new Set(['TSHIRT', 'POLO', 'LONGSLEEVE', 'POLO_LONGSLEEVE', 'HOODIE', 'ZIP_HOODIE', 'BAG', 'CAP', 'MUG']);
+const DESIGNABLE = new Set(['TSHIRT', 'POLO', 'LONGSLEEVE', 'HOODIE', 'ZIP_HOODIE', 'BOMBER', 'BAG', 'CAP', 'MUG']);
 
 export default function ProductDetailPage() {
   const { t, lang } = useI18n();
