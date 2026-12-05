@@ -23,6 +23,10 @@ const MODEL_URL = {
   bomber: '/models-lite/bomber.glb',
 };
 
+// Browsers keep models-lite for a day or more (vercel.json): bump this when
+// the files change so visitors fetch the new ones.
+const LITE_VERSION = 2;
+
 const ROD_Y = 1.12;
 
 // Physics of the rack (scene units: a garment is 1.7 tall, about 0.7 m).
@@ -517,7 +521,7 @@ export function mountRack(el, { items, onReady = () => {}, onEnter = () => {}, o
     let done = 0;
     await Promise.all(ids.map(async (id) => {
       try {
-        const [g] = await Promise.all([loader.loadAsync(MODEL_URL[id]), imagesReady]);
+        const [g] = await Promise.all([loader.loadAsync(`${MODEL_URL[id]}?v=${LITE_VERSION}`), imagesReady]);
         const list = slots.filter((s) => s.it.model === id);
         for (let i = 0; i < list.length; i++) {
           if (dead) return;

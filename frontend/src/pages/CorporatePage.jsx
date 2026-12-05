@@ -37,17 +37,25 @@ const WORKS = [
 
 const BRANDS = ['Modern Roofing', 'Sushi Icons', 'Ratto Bistro', 'EPO Yapı Kimya', 'istOria', 'დელფი მოტორსი', 'პრაიმ შაურმა', '670 Festival', 'Vaxo Shonia’s Vlog', 'ქართული სამზარეულო'];
 
-// Calculator: base price per piece (₾), extra per print zone, quantity discounts.
+// Calculator: price per piece (₾) by quantity, from the business price list
+// (one price per tier below), plus an extra per print zone.
+// Tiers: 10–30, 31–50, 51–100, 101–300, 301–500, 500+.
+const TIER_FROM = [10, 31, 51, 101, 301, 501];
 const PRODS = [
-  ['tee', 'მაისური მოკლე', 22], ['ls', 'მაისური გრძელმკლავიანი', 30],
-  ['polo', 'პოლო მაისური მოკლე', 34], ['polo_ls', 'პოლო გრძელმკლავიანი', 42],
-  ['hoodie', 'ჰუდი', 58], ['zip_hoodie', 'ჰუდი ელვა შესაკრავით', 65], ['bomber', 'ბომბერი', 55],
-  ['cap', 'კეპი', 18], ['bag', 'ჩანთა', 14], ['vest', 'სამუშაო ჟილეტი', 20],
+  ['tee', 'მაისური მოკლე', [22, 20, 18, 17, 15.5, 15]],
+  ['ls', 'მაისური გრძელმკლავიანი', [35, 33, 30, 27, 24, 22]],
+  ['polo', 'პოლო მაისური მოკლე', [40, 38, 35, 32, 30, 29]],
+  ['hoodie', 'ჰუდი', [57, 56, 55, 52, 51, 50]],
+  ['zip_hoodie', 'ჰუდი ელვა შესაკრავით', [78, 77, 72, 70, 68, 65]],
+  ['bomber', 'ბომბერი', [78, 77, 72, 70, 68, 65]],
+  ['cap', 'კეპი', [20, 17, 15, 14, 12, 11]],
+  ['bag', 'ჩანთა', [20, 17, 15, 14, 12, 11]],
 ];
+const tierLabel = (i) => (i === TIER_FROM.length - 1 ? `${TIER_FROM[i] - 1}+` : `${TIER_FROM[i]}–${TIER_FROM[i + 1] - 1}`);
+const price = (v) => v.toFixed(v % 1 ? 1 : 0);
 const ZONES = [['front', 'წინა მხარე', 0], ['back', 'ზურგი', 8], ['sleeve', 'სახელო', 4]];
 // Design options: one side (front) or two (front + back), plus the sleeve.
 const DESIGN_OPTS = [['one', 'ერთ მხარეს'], ['two', 'ორ მხარეს'], ['sleeve', 'სახელო']];
-const TIERS = [[10, '10–49 · −5%', 0.05], [50, '50–99 · −12%', 0.12], [100, '100–299 · −20%', 0.2], [300, '300+ · −25%', 0.25]];
 
 const STEPS = [
   ['01', 'მოთხოვნა', 'მომხმარებლისგან სრული ინფორმაციის მიღება.'],
@@ -149,8 +157,8 @@ export default function CorporatePage() {
 
   const product = PRODS.find((p) => p[0] === prod);
   const zoneAdd = ZONES.filter((z) => zones.includes(z[0])).reduce((a, z) => a + z[2], 0);
-  const tier = [...TIERS].reverse().find((tr) => qty >= tr[0]);
-  const unit = Math.round((product[2] + zoneAdd) * (1 - tier[2]) * 10) / 10;
+  const tier = TIER_FROM.findLastIndex((from) => qty >= from);
+  const unit = product[2][tier] + zoneAdd;
   const total = Math.round(unit * qty);
   const designOn = (id) => (id === 'sleeve' ? zones.includes('sleeve') : zones.includes('back') === (id === 'two'));
   const zoneNames = DESIGN_OPTS.filter(([id]) => designOn(id)).map(([, label]) => t(label).toLowerCase()).join(', ');
@@ -321,9 +329,9 @@ export default function CorporatePage() {
                   <span className={s.calcLabel}>{t('რაოდენობა')}</span>
                   <span className={s.calcQty}>{qty} {t('ცალი')}</span>
                 </div>
-                <input type="range" min="10" max="500" step="10" value={qty} onChange={(e) => setQty(+e.target.value)} className={s.range} aria-label={t('რაოდენობა')} />
+                <input type="range" min="10" max="1000" step="10" value={qty} onChange={(e) => setQty(+e.target.value)} className={s.range} aria-label={t('რაოდენობა')} />
                 <div className={s.tiers}>
-                  {TIERS.map((t) => <span key={t[0]} className={`${s.tier} ${t === tier ? s.tierOn : ''}`}>{t[1]}</span>)}
+                  {TIER_FROM.map((from, i) => <span key={from} className={`${s.tier} ${i === tier ? s.tierOn : ''}`}>{tierLabel(i)} · {price(product[2][i])} ₾</span>)}
                 </div>
               </div>
 
@@ -344,7 +352,7 @@ export default function CorporatePage() {
               <div className={s.calcFoot}>
                 <div>
                   <div className={s.calcLabel}>{t('ერთეულის ფასი')}</div>
-                  <div className={s.unit}>{unit.toFixed(unit % 1 ? 1 : 0)} ₾ / {t('ცალი')}</div>
+                  <div className={s.unit}>{price(unit)} ₾ / {t('ცალი')}</div>
                 </div>
                 <div className={s.totalBox}>
                   <div className={s.calcLabel}>{t('სულ სავარაუდო ფასი')}</div>
